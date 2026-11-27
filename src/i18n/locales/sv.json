@@ -2709,6 +2709,8 @@
           "description": "Kör masker, taggning och enkel generativ ersättning på den här datorn.",
           "gpuAcceleration": "GPU-acceleration",
           "gpuAccelerationDesc": "Kör brusreducering, masker, djupkartor och taggning på grafikkortet. Stäng av detta om AI-funktioner kraschar eller ser fel ut.",
+          "halfPrecision": "Halv precision",
+          "halfPrecisionDesc": "Kör AI-brusreducering på grafikkortet med 16-bitars precision. Det går snabbare, men resultatet kan skilja sig mycket lite.",
           "objectRemoval": "AI-objektborttagning",
           "objectRemovalDesc": "Snabbsuddning och enkel ifyllning tar även bort skuggor och reflektioner och bygger upp en mer realistisk bakgrund. Laddar ner 2,7 GB vid första användningen och fungerar bäst med minst 8 GB grafikminne.",
           "title": "Inbyggd AI"
