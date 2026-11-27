@@ -2709,6 +2709,8 @@
           "description": "Voert maskers, tagging en eenvoudige generatieve vervanging uit op deze computer.",
           "gpuAcceleration": "GPU-versnelling",
           "gpuAccelerationDesc": "Voert ruisonderdrukking, maskers, dieptekaarten en tagging uit op de grafische kaart. Schakel dit uit als AI-functies crashen of er verkeerd uitzien.",
+          "halfPrecision": "Halve precisie",
+          "halfPrecisionDesc": "Voert AI-ruisonderdrukking uit op de videokaart met 16-bits precisie. Dit is sneller, maar het resultaat kan heel licht afwijken.",
           "objectRemoval": "AI-objectverwijdering",
           "objectRemovalDesc": "Snel wissen en basis inpainting verwijderen ook schaduwen en weerspiegelingen en bouwen een realistischere achtergrond op. Downloadt 2,7 GB bij het eerste gebruik en werkt het best met minstens 8 GB grafisch geheugen.",
           "title": "Ingebouwde AI"
