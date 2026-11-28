@@ -109,6 +109,7 @@ export interface AppSettings {
   aiConnectorAddress?: string;
   aiGpuAcceleration?: boolean;
   aiHalfPrecision?: boolean;
+  aiMigraphx?: boolean;
   aiObjectRemoval?: boolean;
   aiProvider?: string;
   decorations?: any;
