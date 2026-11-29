@@ -27,7 +27,7 @@ use tauri::{Emitter, Manager, ipc::InvokeResponseBody};
 static PREVIEW_STAMPS: Mutex<StampCache> = Mutex::new(StampCache::new());
 
 #[allow(clippy::too_many_arguments)]
-fn process_preview_job(
+pub(crate) fn process_preview_job(
     app_handle: &tauri::AppHandle,
     state: tauri::State<AppState>,
     mut adjustments_json: serde_json::Value,
