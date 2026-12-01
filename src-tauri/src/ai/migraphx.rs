@@ -1,9 +1,9 @@
-// AI denoise on AMD GPUs through MIGraphX (ROCm), with AMD's onnxruntime-ep-migraphx plugin.
-// Other models keep using WebGPU.
+// AI denoise and upscaling on AMD GPUs through MIGraphX (ROCm), with AMD's onnxruntime-ep-migraphx
+// plugin. Other models keep using WebGPU.
 use crate::ai::models::{
     AddProvider, DENOISE_FILENAME, DENOISE_HALF_PRECISION_EXCEPT, ModelPatch, SessionKind,
-    create_session_with, denoise_crop_as_slice, environment, get_models_dir,
-    gpu_acceleration_enabled, gpu_half_precision_enabled, mark_gpu_active,
+    UPSCALE_DIMS, UPSCALE_FILENAME, create_session_with, denoise_crop_as_slice, environment,
+    get_models_dir, gpu_acceleration_enabled, gpu_half_precision_enabled, mark_gpu_active,
 };
 use once_cell::sync::OnceCell;
 use ort::session::Session;
@@ -182,11 +182,13 @@ pub(super) fn enabled(app_handle: &tauri::AppHandle) -> bool {
         && matches!(status(app_handle), Some(MigraphxStatus::Ready))
 }
 
-/// The denoise model on MIGraphX, loaded on a blocking thread since compiling it can take a
-/// minute. None makes the caller use the default providers.
-pub(super) async fn denoise_session(
+/// A model on MIGraphX, loaded on a blocking thread since compiling it can take a minute. None
+/// makes the caller use the default providers.
+pub(super) async fn load_session(
     app_handle: &tauri::AppHandle,
     model_path: &Path,
+    patch: Option<ModelPatch>,
+    fixed_dims: &'static [(&'static str, i64)],
     half_precision_except: Option<&'static [&'static str]>,
 ) -> Option<Session> {
     let (app_handle, model_path) = (app_handle.clone(), model_path.to_path_buf());
@@ -194,7 +196,8 @@ pub(super) async fn denoise_session(
         session(
             &app_handle,
             &model_path,
-            Some(denoise_crop_as_slice),
+            patch,
+            fixed_dims,
             half_precision_except,
         )
     })
@@ -207,6 +210,7 @@ fn session(
     app_handle: &tauri::AppHandle,
     model_path: &Path,
     patch: Option<ModelPatch>,
+    fixed_dims: &[(&str, i64)],
     half_precision_except: Option<&[&str]>,
 ) -> Option<Session> {
     static LOADING: Mutex<()> = Mutex::new(());
@@ -229,7 +233,7 @@ fn session(
                 SessionKind::Persistent,
                 Some(add_provider as AddProvider),
                 patch,
-                &[],
+                fixed_dims,
                 half_precision_except,
             );
             let _ = done.send(());
@@ -273,8 +277,9 @@ fn session(
     }
 }
 
-/// Compiles the denoise model for MIGraphX in the background, so that the first denoise doesn't
-/// wait for it. The session is dropped: the compiled model stays in MIGraphX's cache.
+/// Compiles the denoise and upscale models for MIGraphX in the background, so that the first
+/// denoise or upscale doesn't wait for it. The sessions are dropped: the compiled models stay in
+/// MIGraphX's cache.
 pub fn prepare(app_handle: &tauri::AppHandle, delay: Duration) {
     let app_handle = app_handle.clone();
     let _ = std::thread::Builder::new()
@@ -283,20 +288,34 @@ pub fn prepare(app_handle: &tauri::AppHandle, delay: Duration) {
             // Compiling keeps all cores busy; the threads MIGraphX starts inherit this priority.
             unsafe { libc::setpriority(libc::PRIO_PROCESS, 0, 10) };
             std::thread::sleep(delay);
-            let Ok(model_path) = get_models_dir(&app_handle).map(|dir| dir.join(DENOISE_FILENAME))
-            else {
+            let Ok(models_dir) = get_models_dir(&app_handle) else {
                 return;
             };
-            if !gpu_acceleration_enabled(&app_handle) || !model_path.is_file() {
+            if !gpu_acceleration_enabled(&app_handle) {
                 return;
             }
             let half_precision_except =
                 gpu_half_precision_enabled(&app_handle).then_some(DENOISE_HALF_PRECISION_EXCEPT);
-            drop(session(
-                &app_handle,
-                &model_path,
-                Some(denoise_crop_as_slice),
-                half_precision_except,
-            ));
+            let models: [(_, Option<ModelPatch>, _, _); 2] = [
+                (
+                    DENOISE_FILENAME,
+                    Some(denoise_crop_as_slice),
+                    &[][..],
+                    half_precision_except,
+                ),
+                (UPSCALE_FILENAME, None, UPSCALE_DIMS, None),
+            ];
+            for (filename, patch, fixed_dims, half_precision_except) in models {
+                let model_path = models_dir.join(filename);
+                if model_path.is_file() {
+                    drop(session(
+                        &app_handle,
+                        &model_path,
+                        patch,
+                        fixed_dims,
+                        half_precision_except,
+                    ));
+                }
+            }
         });
 }

@@ -22,7 +22,7 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 use tauri::{Emitter, Manager};
 use tokenizers::Tokenizer;
-use tokio::sync::Mutex as TokioMutex;
+use tokio::sync::{Mutex as TokioMutex, MutexGuard as TokioMutexGuard};
 
 const ENCODER_URL: &str = "https://huggingface.co/CyberTimon/RapidRAW-Models/resolve/main/sam_vit_b_01ec64_encoder.onnx?download=true";
 
@@ -120,11 +120,12 @@ const DENOISE_SHA256: &str = "ee3586279d514df557ff3f7dec6df37fafc51ba5d3a3435b2c
 
 const UPSCALE_URL: &str = "https://huggingface.co/CyberTimon/RapidRAW-Models/resolve/main/2xBHI_small_span_rapidraw.onnx?download=true";
 
-const UPSCALE_FILENAME: &str = "2xBHI_small_span_rapidraw.onnx";
+pub(super) const UPSCALE_FILENAME: &str = "2xBHI_small_span_rapidraw.onnx";
 
 const UPSCALE_SHA256: &str = "9d3a51deab2518cde257048180070b078840f2aa32326b8bf0e86f15f2a689a0";
 
-const UPSCALE_SPATIAL_DIMS: [&str; 2] = ["h", "w"];
+const UPSCALE_TILE: i64 = crate::ai::tiling::UPSCALE_TILE_SIZE as i64;
+pub(super) const UPSCALE_DIMS: &[(&str, i64)] = &[("h", UPSCALE_TILE), ("w", UPSCALE_TILE)];
 
 const LAMA_URL: &str =
     "https://huggingface.co/CyberTimon/RapidRAW-Models/resolve/main/lama_fp16.onnx?download=true";
@@ -1299,35 +1300,17 @@ pub async fn get_or_init_denoise_model(
     let models_dir = get_models_dir(app_handle)?;
     download_and_verify_model(app_handle, &models_dir, &DENOISE_ASSET).await?;
 
-    let model_path = models_dir.join(DENOISE_FILENAME);
     let resets = SESSIONS_RESET.load(Ordering::Relaxed);
-    let use_gpu = gpu_acceleration_enabled(app_handle);
-    let half_precision_except =
-        gpu_half_precision_enabled(app_handle).then_some(DENOISE_HALF_PRECISION_EXCEPT);
-    #[cfg(target_os = "linux")]
-    let (migraphx, _guard) = if use_gpu && crate::ai::migraphx::enabled(app_handle) {
-        // Compiling the model for MIGraphX can take a minute: other AI models don't wait for it.
-        drop(_guard);
-        let session =
-            crate::ai::migraphx::denoise_session(app_handle, &model_path, half_precision_except)
-                .await;
-        (session, ai_init_lock.lock().await)
-    } else {
-        (None, _guard)
-    };
-    #[cfg(not(target_os = "linux"))]
-    let migraphx = None;
-    let session = match migraphx {
-        Some(session) => session,
-        None => build_session_with_dims(
-            &model_path,
-            SessionKind::Persistent,
-            use_gpu,
-            Some(denoise_crop_as_slice),
-            &[],
-            half_precision_except,
-        )?,
-    };
+    let (session, _guard) = load_session(
+        app_handle,
+        ai_init_lock,
+        _guard,
+        &models_dir.join(DENOISE_FILENAME),
+        Some(denoise_crop_as_slice),
+        &[],
+        gpu_half_precision_enabled(app_handle).then_some(DENOISE_HALF_PRECISION_EXCEPT),
+    )
+    .await?;
     let denoise_model = Arc::new(Mutex::new(session));
 
     let mut ai_state = ai_state_mutex.lock().unwrap();
@@ -1363,24 +1346,73 @@ pub async fn get_or_init_upscale_model(
     let models_dir = get_models_dir(app_handle)?;
     download_and_verify_model(app_handle, &models_dir, &UPSCALE_ASSET).await?;
 
-    let tile = crate::ai::tiling::UPSCALE_TILE_SIZE as i64;
-    let session = build_session_with_dims(
+    let resets = SESSIONS_RESET.load(Ordering::Relaxed);
+    let (session, _guard) = load_session(
+        app_handle,
+        ai_init_lock,
+        _guard,
         &models_dir.join(UPSCALE_FILENAME),
-        SessionKind::Persistent,
-        gpu_acceleration_enabled(app_handle),
         None,
-        &UPSCALE_SPATIAL_DIMS.map(|dim| (dim, tile)),
+        UPSCALE_DIMS,
         None,
-    )?;
+    )
+    .await?;
     let upscale_model = Arc::new(Mutex::new(session));
 
-    ai_state_mutex
-        .lock()
-        .unwrap()
-        .get_or_insert_with(AiState::default)
-        .upscale_model = Some(upscale_model.clone());
+    let mut ai_state = ai_state_mutex.lock().unwrap();
+    if SESSIONS_RESET.load(Ordering::Relaxed) == resets {
+        ai_state.get_or_insert_with(AiState::default).upscale_model = Some(upscale_model.clone());
+    } else {
+        log::info!("AI settings changed while the upscale model loaded, not keeping it");
+    }
 
     Ok(upscale_model)
+}
+
+/// Loads a model on MIGraphX when it is turned on, otherwise with the default providers.
+async fn load_session<'a>(
+    app_handle: &tauri::AppHandle,
+    ai_init_lock: &'a TokioMutex<()>,
+    guard: TokioMutexGuard<'a, ()>,
+    model_path: &Path,
+    patch: Option<ModelPatch>,
+    fixed_dims: &'static [(&'static str, i64)],
+    half_precision_except: Option<&'static [&'static str]>,
+) -> Result<(Session, TokioMutexGuard<'a, ()>)> {
+    let use_gpu = gpu_acceleration_enabled(app_handle);
+    #[cfg(target_os = "linux")]
+    let (migraphx, guard) = if use_gpu && crate::ai::migraphx::enabled(app_handle) {
+        // Compiling a model for MIGraphX can take a minute: other AI models don't wait for it.
+        drop(guard);
+        let session = crate::ai::migraphx::load_session(
+            app_handle,
+            model_path,
+            patch,
+            fixed_dims,
+            half_precision_except,
+        )
+        .await;
+        (session, ai_init_lock.lock().await)
+    } else {
+        (None, guard)
+    };
+    #[cfg(not(target_os = "linux"))]
+    let migraphx = {
+        let _ = ai_init_lock;
+        None
+    };
+    let session = match migraphx {
+        Some(session) => session,
+        None => build_session_with_dims(
+            model_path,
+            SessionKind::Persistent,
+            use_gpu,
+            patch,
+            fixed_dims,
+            half_precision_except,
+        )?,
+    };
+    Ok((session, guard))
 }
 
 pub async fn get_or_init_clip_models(
