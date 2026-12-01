@@ -36,8 +36,9 @@
 //!
 //! Half precision (an opt-in setting, WebGPU only): float weights become 16-bit floats, casts are
 //! added at the model's inputs and outputs, and the values in `half_precision_except` are cast
-//! back to 32 bits right after the layer that makes them. A denoise tile on the Radeon 890M takes
-//! 0.29 s instead of 0.36 s, and the output changes by at most 0.33% of its range.
+//! back to 32 bits right after the layer that makes them. Float `Constant` nodes get a cast too.
+//! On the Radeon 890M a denoise tile takes 0.29 s instead of 0.36 s, and the output changes by at
+//! most 0.33% of its range; a 504 px upscale tile takes 0.26 s instead of 0.37 s, at most 0.77%.
 
 use anyhow::{Result, anyhow, bail, ensure};
 use half::f16;
@@ -59,6 +60,7 @@ const NODE_ATTRIBUTE: u32 = 5;
 const ATTRIBUTE_NAME: u32 = 1;
 const ATTRIBUTE_I: u32 = 3;
 const ATTRIBUTE_S: u32 = 4;
+const ATTRIBUTE_T: u32 = 5;
 const ATTRIBUTE_INTS: u32 = 8;
 const ATTRIBUTE_TYPE: u32 = 20;
 const ATTRIBUTE_TYPE_INT: i64 = 2;
@@ -590,6 +592,24 @@ fn graph_outputs(graph: &[Field]) -> Result<Vec<String>> {
         .collect()
 }
 
+fn float_constant(node: &Node) -> Result<bool> {
+    for attribute in bytes_fields(&fields(&node.rest)?, NODE_ATTRIBUTE) {
+        let attribute = fields(attribute)?;
+        match string(&attribute, ATTRIBUTE_NAME)?.as_str() {
+            "value" => {
+                return Ok(bytes_fields(&attribute, ATTRIBUTE_T)
+                    .next()
+                    .map(fields)
+                    .transpose()?
+                    .is_some_and(|tensor| varint(&tensor, TENSOR_DATA_TYPE) == Some(FLOAT)));
+            }
+            "value_float" | "value_floats" => return Ok(true),
+            _ => {}
+        }
+    }
+    Ok(false)
+}
+
 fn to_half_precision(
     nodes: Vec<Node>,
     initializers: &mut [Initializer],
@@ -607,10 +627,6 @@ fn to_half_precision(
         if !half {
             float_values.extend(node.outputs.iter().cloned());
         } else {
-            ensure!(
-                node.op_type != "Constant",
-                "Constant nodes are not supported in half precision"
-            );
             cast_back.extend(
                 node.outputs
                     .iter()
@@ -635,6 +651,13 @@ fn to_half_precision(
         }
     }
 
+    let mut float_constants = HashSet::new();
+    for node in nodes.iter().filter(|node| node.op_type == "Constant") {
+        if float_constant(node)? {
+            float_constants.extend(node.outputs.iter().cloned());
+        }
+    }
+
     let half_name = |name: &str| format!("{}_half", name);
     let mut out: Vec<Node> = inputs
         .iter()
@@ -652,9 +675,19 @@ fn to_half_precision(
         let mut casts = Vec::new();
         if half {
             for input in &mut node.inputs {
-                if inputs.contains(input) && !index.contains_key(input) {
+                if (inputs.contains(input) && !index.contains_key(input))
+                    || float_constants.contains(input)
+                {
                     *input = half_name(input);
                 }
+            }
+            for output in node.outputs.iter().filter(|o| float_constants.contains(*o)) {
+                casts.push(cast(
+                    &format!("{}_cast", output),
+                    output.clone(),
+                    half_name(output),
+                    FLOAT16,
+                ));
             }
             for output in &mut node.outputs {
                 if cast_back.contains(output) {

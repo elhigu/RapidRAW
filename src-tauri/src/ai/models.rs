@@ -120,6 +120,9 @@ const UPSCALE_URL: &str = "https://huggingface.co/CyberTimon/RapidRAW-Models/res
 
 const UPSCALE_FILENAME: &str = "2xBHI_small_span_rapidraw.onnx";
 
+/// Kept in f32 in half precision: the layers after it change the result most in 16 bits.
+const UPSCALE_HALF_PRECISION_EXCEPT: &[&str] = &["/conv_cat/Conv_output_0"];
+
 const UPSCALE_SHA256: &str = "9d3a51deab2518cde257048180070b078840f2aa32326b8bf0e86f15f2a689a0";
 
 const UPSCALE_SPATIAL_DIMS: [&str; 2] = ["h", "w"];
@@ -1320,7 +1323,7 @@ pub async fn get_or_init_upscale_model(
         gpu_acceleration_enabled(app_handle),
         None,
         &UPSCALE_SPATIAL_DIMS.map(|dim| (dim, tile)),
-        None,
+        gpu_half_precision_enabled(app_handle).then_some(UPSCALE_HALF_PRECISION_EXCEPT),
     )?;
     let upscale_model = Arc::new(Mutex::new(session));
 
