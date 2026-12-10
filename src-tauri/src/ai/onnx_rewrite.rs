@@ -55,13 +55,22 @@
 //!
 //! On a demo photo 37 of the 1M mask values differ from the original model's on the CPU, and 254
 //! on WebGPU, each by one step of 255.
+//!
+//! Model inputs that the app always feeds the same value (`CONSTANT_INPUTS`) are turned into
+//! constants as well, so ONNX Runtime can work out the shapes that depend on them when the model is
+//! loaded. With MoGe's `num_tokens` as an input, 293 small shape nodes ran on the CPU between the
+//! WebGPU kernels for every image; as a constant, and with the image size fixed for the session,
+//! all of MoGe runs on WebGPU.
 
+use crate::ai::processing::NORMAL_NUM_TOKENS;
 use anyhow::{Result, anyhow, bail, ensure};
 use half::f16;
 use std::borrow::Cow;
 use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::path::Path;
+
+const CONSTANT_INPUTS: [(&str, i64); 1] = [("num_tokens", NORMAL_NUM_TOKENS)];
 
 const MODEL_GRAPH: u32 = 7;
 const MODEL_OPSET_IMPORT: u32 = 8;
@@ -1314,6 +1323,14 @@ fn input_ranks(graph: &[Field]) -> Result<HashMap<String, usize>> {
     Ok(ranks)
 }
 
+fn int64_scalar(name: &str, value: i64) -> Vec<u8> {
+    let mut tensor = Vec::new();
+    put_int(&mut tensor, TENSOR_DATA_TYPE, INT64 as i64);
+    put_bytes(&mut tensor, TENSOR_NAME, name.as_bytes());
+    put_bytes(&mut tensor, TENSOR_RAW_DATA, &value.to_le_bytes());
+    tensor
+}
+
 fn rewrite(
     model: &[u8],
     depth_to_space: bool,
@@ -1325,10 +1342,23 @@ fn rewrite(
         .ok_or_else(|| anyhow!("model has no graph"))?;
     let graph = fields(graph_bytes)?;
 
+    let input_name = |field: &Field| match field.value {
+        Value::Bytes(input) if field.number == GRAPH_INPUT => {
+            fields(input).and_then(|input| string(&input, VALUE_INFO_NAME))
+        }
+        _ => Ok(String::new()),
+    };
+    let input_names = graph.iter().map(input_name).collect::<Result<Vec<_>>>()?;
+    let constants: Vec<_> = CONSTANT_INPUTS
+        .into_iter()
+        .filter(|(name, _)| input_names.iter().any(|input| input == name))
+        .collect();
+
     let parsed = bytes_fields(&graph, GRAPH_NODE)
         .map(Node::parse)
         .collect::<Result<Vec<_>>>()?;
     if half_precision_except.is_none()
+        && constants.is_empty()
         && !parsed.iter().any(|node| {
             matches!(
                 node.op_type.as_str(),
@@ -1426,6 +1456,11 @@ fn rewrite(
     .into_iter()
     .filter(|&(count, _)| count > 0)
     .map(|(count, what)| format!("{} {}", count, what))
+    .chain(
+        constants
+            .iter()
+            .map(|(name, _)| format!("input {} as a constant", name)),
+    )
     .collect();
 
     if let Some(keep_float) = half_precision_except {
@@ -1447,7 +1482,7 @@ fn rewrite(
     let mut new_graph = Vec::with_capacity(graph_bytes.len());
     let mut nodes_written = false;
     let mut initializers_written = false;
-    for field in &graph {
+    for (field, input_name) in graph.iter().zip(&input_names) {
         match field.number {
             GRAPH_NODE if !nodes_written => {
                 nodes.iter().for_each(|node| node.encode(&mut new_graph));
@@ -1461,8 +1496,16 @@ fn rewrite(
             }
             GRAPH_NODE | GRAPH_INITIALIZER => {}
             GRAPH_VALUE_INFO if half_precision_except.is_some() => {}
+            GRAPH_INPUT if constants.iter().any(|(name, _)| name == input_name) => {}
             _ => new_graph.extend_from_slice(field.raw),
         }
+    }
+    for &(name, value) in &constants {
+        put_bytes(
+            &mut new_graph,
+            GRAPH_INITIALIZER,
+            &int64_scalar(name, value),
+        );
     }
 
     let mut out = Vec::with_capacity(model.len());
@@ -1476,16 +1519,20 @@ fn rewrite(
     Ok(Some((out, changes)))
 }
 
+/// Whether models are rewritten for sessions on the GPU (WebGPU on Linux) or on the CPU (x86-64).
+pub fn rewrites_models(use_gpu: bool) -> bool {
+    (use_gpu && cfg!(target_os = "linux")) || (!use_gpu && cfg!(target_arch = "x86_64"))
+}
+
 pub fn optimized_model(
     model_path: &Path,
     use_gpu: bool,
     half_precision_except: Option<&[&str]>,
 ) -> Option<Vec<u8>> {
-    let depth_to_space = match use_gpu {
-        false if cfg!(target_arch = "x86_64") => false,
-        true if cfg!(target_os = "linux") => true,
-        _ => return None,
-    };
+    if !rewrites_models(use_gpu) {
+        return None;
+    }
+    let depth_to_space = use_gpu;
     let half_precision_except = half_precision_except.filter(|_| depth_to_space);
     match fs::read(model_path)
         .map_err(anyhow::Error::from)

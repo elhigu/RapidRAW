@@ -38,7 +38,7 @@ const ESAM3_ZOOM_MIN_IOU: f32 = 0.3;
 const DEPTH_INPUT_SIZE: u32 = 518;
 
 const NORMAL_MAX_SIZE: u32 = 768;
-const NORMAL_NUM_TOKENS: i64 = 2500;
+pub const NORMAL_NUM_TOKENS: i64 = 2500;
 
 pub struct Esam3Features {
     pub path_hash: String,
@@ -870,19 +870,39 @@ pub fn run_normal_model(
         .ok_or_else(|| anyhow::anyhow!("The normal model returned no map"))
 }
 
+/// The size the normal model gets an image of this size at.
+pub fn normal_input_size((width, height): (u32, u32)) -> (u32, u32) {
+    let scale = (f64::from(NORMAL_MAX_SIZE) / f64::from(width.max(height))).min(1.0);
+    let side = |length: u32| ((f64::from(length) * scale).round() as u32).max(1);
+    (side(width), side(height))
+}
+
+/// The image size a session was made for, if it only takes one.
+pub fn fixed_image_size(session: &Session) -> Option<(u32, u32)> {
+    let shape = session.inputs().first()?.dtype().tensor_shape()?;
+    match shape[..] {
+        [_, _, height, width] if height > 0 && width > 0 => Some((width as u32, height as u32)),
+        _ => None,
+    }
+}
+
 pub fn run_normal_models(
     images: &[&DynamicImage],
     normal_session: &Mutex<Session>,
 ) -> Result<Vec<RgbaImage>> {
+    let mut session = normal_session.lock().unwrap();
+    let fixed_size = fixed_image_size(&session);
     let resized: Vec<_> = images
         .iter()
         .map(|image| {
-            if image.width().max(image.height()) > NORMAL_MAX_SIZE {
-                image
-                    .resize(NORMAL_MAX_SIZE, NORMAL_MAX_SIZE, FilterType::Triangle)
-                    .into_rgb8()
-            } else {
+            let (width, height) =
+                fixed_size.unwrap_or_else(|| normal_input_size(image.dimensions()));
+            if (width, height) == image.dimensions() {
                 image.to_rgb8()
+            } else {
+                image
+                    .resize_exact(width, height, FilterType::Triangle)
+                    .into_rgb8()
             }
         })
         .collect();
@@ -918,14 +938,18 @@ pub fn run_normal_models(
         }
     }
 
-    let t_image = Tensor::from_array(input_tensor.into_dyn())?;
-    let t_num_tokens = Tensor::from_array(ndarray::arr0(NORMAL_NUM_TOKENS))?;
-
-    let mut session = normal_session.lock().unwrap();
-    let outputs = gpu_inference(session.run(ort::inputs![
-        "image" => t_image,
-        "num_tokens" => t_num_tokens,
-    ]))?;
+    let mut inputs = ort::inputs!["image" => Tensor::from_array(input_tensor.into_dyn())?];
+    if session
+        .inputs()
+        .iter()
+        .any(|input| input.name() == "num_tokens")
+    {
+        inputs.push((
+            "num_tokens".into(),
+            Tensor::from_array(ndarray::arr0(NORMAL_NUM_TOKENS))?.into(),
+        ));
+    }
+    let outputs = gpu_inference(session.run(inputs))?;
 
     let normal_tensor = outputs["normal"].try_extract_array::<f32>()?;
     let mask_tensor = outputs["mask"].try_extract_array::<f32>()?;
