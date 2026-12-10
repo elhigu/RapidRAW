@@ -1366,7 +1366,7 @@ pub async fn load_shake_reduction_model(
     ai_init_lock: &TokioMutex<()>,
 ) -> Result<Session> {
     let gpu = gpu_acceleration_enabled(app_handle) && gpu_provider_available();
-    let asset = if gpu && half_precision_gpu() {
+    let asset = if gpu && (half_precision_gpu() || gpu_half_precision_enabled(app_handle)) {
         &SHAKE_REDUCTION_FP16_ASSET
     } else {
         &SHAKE_REDUCTION_FP32_ASSET

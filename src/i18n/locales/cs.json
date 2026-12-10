@@ -2500,7 +2500,7 @@
           "gpuAcceleration": "Akcelerace GPU",
           "gpuAccelerationDesc": "Spouští odšumění, masky, hloubkové mapy a značkování na grafické kartě. Vypněte, pokud funkce AI padají nebo dávají chybné výsledky.",
           "halfPrecision": "Poloviční přesnost",
-          "halfPrecisionDesc": "Spouští AI odšumění na grafické kartě s 16bitovou přesností. Je rychlejší, ale výsledek se může velmi mírně lišit.",
+          "halfPrecisionDesc": "Spouští AI odšumění a redukci roztřesení na grafické kartě s 16bitovou přesností. Je rychlejší, ale výsledek se může velmi mírně lišit.",
           "title": "Vestavěná AI"
         },
         "description": "Vyberte, kde běží funkce AI.",
