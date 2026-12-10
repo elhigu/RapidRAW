@@ -7,11 +7,29 @@ use ort::value::Tensor;
 use rayon::prelude::*;
 use std::sync::Mutex;
 
+pub const LAMA_GPU_SIZE: u32 = 768;
+
 const LAMA_PIXEL_BUDGET: f32 = 768.0 * 768.0;
+
+const LAMA_MIN_PAD: u32 = 128;
 
 const LAMA_PATCH_RADIUS: i32 = 3;
 
 const LAMA_PATCH_MATCH_ITERS: u32 = 6;
+
+fn fixed_input_size(session: &Session) -> Option<u32> {
+    let shape = session.inputs().first()?.dtype().tensor_shape()?;
+    shape
+        .last()
+        .filter(|&&size| size > 0)
+        .map(|&size| size as u32)
+}
+
+fn square_window(min: u32, max: u32, side: u32, limit: u32) -> (u32, u32) {
+    let size = side.min(limit);
+    let center = (min + max).div_ceil(2);
+    (center.saturating_sub(size / 2).min(limit - size), size)
+}
 
 fn dilate_mask(mask: &[bool], w: usize, h: usize, r: usize) -> Vec<bool> {
     let mut horiz = vec![false; w * h];
@@ -222,23 +240,36 @@ pub fn run_lama_inpainting(
     let mask_w = max_x - min_x + 1;
     let mask_h = max_y - min_y + 1;
 
-    let pad_x = 128.max((mask_w as f32 * 1.5) as u32);
-    let pad_y = 128.max((mask_h as f32 * 1.5) as u32);
+    let pad_x = LAMA_MIN_PAD.max((mask_w as f32 * 1.5) as u32);
+    let pad_y = LAMA_MIN_PAD.max((mask_h as f32 * 1.5) as u32);
 
-    let x0 = min_x.saturating_sub(pad_x);
-    let y0 = min_y.saturating_sub(pad_y);
+    let mut x0 = min_x.saturating_sub(pad_x);
+    let mut y0 = min_y.saturating_sub(pad_y);
     let x1 = (max_x + pad_x).min(w.saturating_sub(1));
     let y1 = (max_y + pad_y).min(h.saturating_sub(1));
 
-    let crop_w = x1 - x0 + 1;
-    let crop_h = y1 - y0 + 1;
+    let mut crop_w = x1 - x0 + 1;
+    let mut crop_h = y1 - y0 + 1;
+
+    let mut scale = (LAMA_PIXEL_BUDGET / (crop_w as f32 * crop_h as f32))
+        .sqrt()
+        .min(1.0);
+
+    let fixed_size = fixed_input_size(&lama_session.lock().unwrap());
+    if let Some(size) = fixed_size {
+        let side = (size as f32 / scale)
+            .max((mask_w.max(mask_h) + 2 * LAMA_MIN_PAD) as f32)
+            .min(w.max(h) as f32)
+            .max(size as f32)
+            .round() as u32;
+        scale = size as f32 / side as f32;
+        (x0, crop_w) = square_window(min_x, max_x, side, w);
+        (y0, crop_h) = square_window(min_y, max_y, side, h);
+    }
 
     let cropped_img = image.crop_imm(x0, y0, crop_w, crop_h).to_rgba8();
     let cropped_mask = imageops::crop_imm(mask, x0, y0, crop_w, crop_h).to_image();
 
-    let scale = (LAMA_PIXEL_BUDGET / (crop_w as f32 * crop_h as f32))
-        .sqrt()
-        .min(1.0);
     let fw = ((crop_w as f32 * scale).round() as u32).max(1);
     let fh = ((crop_h as f32 * scale).round() as u32).max(1);
     let needs_downscale = fw != crop_w || fh != crop_h;
@@ -253,8 +284,10 @@ pub fn run_lama_inpainting(
     };
 
     let align = 32u32;
-    let tensor_w = fw.div_ceil(align) * align;
-    let tensor_h = fh.div_ceil(align) * align;
+    let (tensor_w, tensor_h) = match fixed_size {
+        Some(size) => (size, size),
+        None => (fw.div_ceil(align) * align, fh.div_ceil(align) * align),
+    };
 
     let mut img_tensor = Array::<f32, _>::zeros((1, 3, tensor_h as usize, tensor_w as usize));
     let mut msk_tensor = Array::<f32, _>::zeros((1, 1, tensor_h as usize, tensor_w as usize));
@@ -277,7 +310,9 @@ pub fn run_lama_inpainting(
 
     let output_tensor = {
         let mut session = lama_session.lock().unwrap();
-        let outputs = session.run(ort::inputs!["image" => t_img, "mask" => t_msk])?;
+        let outputs = crate::ai::models::gpu_inference(
+            session.run(ort::inputs!["image" => t_img, "mask" => t_msk]),
+        )?;
         outputs[0].try_extract_array::<f32>()?.to_owned()
     };
 

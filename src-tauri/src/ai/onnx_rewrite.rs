@@ -33,8 +33,15 @@
 //! the result changes only by float rounding: at most 3.6e-7 on a denoise tile on the CPU, and not
 //! at all on WebGPU. Layers with groups, dilations, output padding, automatic padding or shared
 //! weights are left as they are.
+//!
+//! `full_precision` also turns a half precision model into a float32 one for WebGPU, which runs
+//! half precision layers in half precision where the CPU computes them in float32. The inpainting
+//! model builds its Fourier transform matrices from angles up to about 30000, which half precision
+//! rounds by up to 8, so on WebGPU its output differs from the CPU's by up to 77 of 255; in float32
+//! it matches the CPU's within 0.001.
 
 use anyhow::{Result, anyhow, bail, ensure};
+use half::f16;
 use std::collections::HashMap;
 use std::fs;
 use std::path::Path;
@@ -42,6 +49,7 @@ use std::path::Path;
 const MODEL_GRAPH: u32 = 7;
 const GRAPH_NODE: u32 = 1;
 const GRAPH_INITIALIZER: u32 = 5;
+const GRAPH_VALUE_INFO: u32 = 13;
 const NODE_INPUT: u32 = 1;
 const NODE_OUTPUT: u32 = 2;
 const NODE_NAME: u32 = 3;
@@ -60,6 +68,7 @@ const TENSOR_DATA_TYPE: u32 = 2;
 const TENSOR_NAME: u32 = 8;
 const TENSOR_RAW_DATA: u32 = 9;
 const FLOAT: u64 = 1;
+const FLOAT16: u64 = 10;
 
 #[derive(Clone, Copy)]
 enum Value<'a> {
@@ -355,6 +364,22 @@ impl<'a> Initializer<'a> {
             .collect())
     }
 
+    fn convert_to_float(&mut self) -> Result<()> {
+        let raw = self
+            .raw_data
+            .as_ref()
+            .ok_or_else(|| anyhow!("initializer {} has no raw data", self.name))?;
+        let values: Vec<f32> = raw
+            .as_chunks::<2>()
+            .0
+            .iter()
+            .map(|&bytes| f16::from_le_bytes(bytes).to_f32())
+            .collect();
+        self.data_type = FLOAT;
+        self.set_floats(self.dims.clone(), &values);
+        Ok(())
+    }
+
     fn set_floats(&mut self, dims: Vec<i64>, values: &[f32]) {
         self.dims = dims;
         self.raw_data = Some(
@@ -526,7 +551,26 @@ fn conv_transpose_as_conv(
     ]))
 }
 
-fn rewrite(model: &[u8], depth_to_space: bool) -> Result<Option<(Vec<u8>, usize)>> {
+fn float_cast(node: &Node) -> Result<Option<Node>> {
+    if node.op_type != "Cast"
+        || !matches!(node.attributes()?.get("to"), Some(Attribute::Int(to)) if *to == FLOAT16 as i64)
+    {
+        return Ok(None);
+    }
+    Ok(Some(Node::new(
+        &node.name()?,
+        "Cast",
+        node.inputs.clone(),
+        node.outputs.clone(),
+        &[int_attribute("to", FLOAT as i64)],
+    )))
+}
+
+fn rewrite(
+    model: &[u8],
+    depth_to_space: bool,
+    full_precision: bool,
+) -> Result<Option<(Vec<u8>, usize)>> {
     let model_fields = fields(model)?;
     let graph_bytes = bytes_fields(&model_fields, MODEL_GRAPH)
         .next()
@@ -536,7 +580,7 @@ fn rewrite(model: &[u8], depth_to_space: bool) -> Result<Option<(Vec<u8>, usize)
     let parsed = bytes_fields(&graph, GRAPH_NODE)
         .map(Node::parse)
         .collect::<Result<Vec<_>>>()?;
-    if !parsed.iter().any(|node| node.op_type == "ConvTranspose") {
+    if !full_precision && !parsed.iter().any(|node| node.op_type == "ConvTranspose") {
         return Ok(None);
     }
     let mut initializers = bytes_fields(&graph, GRAPH_INITIALIZER)
@@ -552,9 +596,25 @@ fn rewrite(model: &[u8], depth_to_space: bool) -> Result<Option<(Vec<u8>, usize)
     for input in parsed.iter().flat_map(|node| &node.inputs) {
         *uses.entry(input.as_str()).or_default() += 1;
     }
+    let mut to_float = 0;
+    if full_precision {
+        ensure!(
+            !parsed.iter().any(|node| node.op_type == "Constant"),
+            "Constant nodes are not supported in full precision"
+        );
+        for initializer in initializers.iter_mut().filter(|i| i.data_type == FLOAT16) {
+            initializer.convert_to_float()?;
+            to_float += 1;
+        }
+    }
     let mut nodes = Vec::with_capacity(parsed.len());
     let mut converted = 0;
     for node in &parsed {
+        if full_precision && let Some(cast) = float_cast(node)? {
+            nodes.push(cast);
+            to_float += 1;
+            continue;
+        }
         let replacement = if node.op_type == "ConvTranspose" {
             conv_transpose_as_conv(node, &mut initializers, &index, &uses, depth_to_space)?
         } else {
@@ -574,7 +634,7 @@ fn rewrite(model: &[u8], depth_to_space: bool) -> Result<Option<(Vec<u8>, usize)
         }
     }
 
-    if converted == 0 {
+    if converted == 0 && to_float == 0 {
         return Ok(None);
     }
 
@@ -594,6 +654,7 @@ fn rewrite(model: &[u8], depth_to_space: bool) -> Result<Option<(Vec<u8>, usize)
                 initializers_written = true;
             }
             GRAPH_NODE | GRAPH_INITIALIZER => {}
+            GRAPH_VALUE_INFO if to_float > 0 => {}
             _ => new_graph.extend_from_slice(field.raw),
         }
     }
@@ -609,21 +670,27 @@ fn rewrite(model: &[u8], depth_to_space: bool) -> Result<Option<(Vec<u8>, usize)
     Ok(Some((out, converted)))
 }
 
-pub fn optimized_model(model_path: &Path, use_gpu: bool) -> Option<Vec<u8>> {
+pub fn optimized_model(model_path: &Path, use_gpu: bool, full_precision: bool) -> Option<Vec<u8>> {
     let depth_to_space = match use_gpu {
         false if cfg!(target_arch = "x86_64") => false,
         true if cfg!(target_os = "linux") => true,
         _ => return None,
     };
+    let full_precision = full_precision && depth_to_space;
     match fs::read(model_path)
         .map_err(anyhow::Error::from)
-        .and_then(|model| rewrite(&model, depth_to_space))
+        .and_then(|model| rewrite(&model, depth_to_space, full_precision))
     {
         Ok(Some((model, converted))) => {
             log::info!(
-                "Rewrote {} ConvTranspose layers of {} as Conv",
+                "Rewrote {} ConvTranspose layers of {} as Conv{}",
                 converted,
-                model_path.display()
+                model_path.display(),
+                if full_precision {
+                    " and its half precision layers in full precision"
+                } else {
+                    ""
+                }
             );
             Some(model)
         }
