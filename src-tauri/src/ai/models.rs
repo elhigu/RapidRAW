@@ -131,14 +131,14 @@ pub(super) const UPSCALE_DIMS: &[(&str, i64)] = &[("h", UPSCALE_TILE), ("w", UPS
 
 const SHAKE_REDUCTION_FP16_URL: &str = "https://huggingface.co/CyberTimon/RapidRAW-Models/resolve/main/fftformer_realblur_j_rapidraw_fp16_v2.onnx?download=true";
 
-const SHAKE_REDUCTION_FP16_FILENAME: &str = "fftformer_realblur_j_rapidraw_fp16_v2.onnx";
+pub(super) const SHAKE_REDUCTION_FP16_FILENAME: &str = "fftformer_realblur_j_rapidraw_fp16_v2.onnx";
 
 const SHAKE_REDUCTION_FP16_SHA256: &str =
     "97ffc339b187a3483a07d2a1ce79717df84f5ca5ae82bbbbd841c5f59ade22d3";
 
 const SHAKE_REDUCTION_FP32_URL: &str = "https://huggingface.co/CyberTimon/RapidRAW-Models/resolve/main/fftformer_realblur_j_rapidraw.onnx?download=true";
 
-const SHAKE_REDUCTION_FP32_FILENAME: &str = "fftformer_realblur_j_rapidraw.onnx";
+pub(super) const SHAKE_REDUCTION_FP32_FILENAME: &str = "fftformer_realblur_j_rapidraw.onnx";
 
 const SHAKE_REDUCTION_FP32_SHA256: &str =
     "b005c2e595ffa4f59f4c99a2570a6d30dff5d236d57ab9a54022717d6196d5c6";
@@ -642,7 +642,7 @@ pub(super) enum GpuProvider {
     Default,
     WebGpu,
     #[cfg(target_os = "linux")]
-    Migraphx,
+    Migraphx(crate::ai::migraphx::Stage),
 }
 
 struct CpuFallback {
@@ -945,8 +945,8 @@ fn add_gpu_provider(
     provider: GpuProvider,
     _model_path: &Path,
 ) -> ort::Result<SessionBuilder> {
-    if provider == GpuProvider::Migraphx {
-        return crate::ai::migraphx::add_provider(builder);
+    if let GpuProvider::Migraphx(stage) = provider {
+        return crate::ai::migraphx::add_provider(builder, stage);
     }
     add_webgpu_provider(builder)
 }
@@ -978,7 +978,7 @@ fn half_precision_gpu() -> bool {
     gpu_allowed_on_platform() && !cfg!(target_os = "linux")
 }
 
-fn webgpu_half_precision(app_handle: &tauri::AppHandle) -> bool {
+pub(super) fn webgpu_half_precision(app_handle: &tauri::AppHandle) -> bool {
     cfg!(target_os = "linux")
         && get_or_init_gpu_context(&app_handle.state::<AppState>(), app_handle).is_ok_and(
             |context| {
@@ -1728,12 +1728,26 @@ pub async fn load_shake_reduction_model(
         let _guard = ai_init_lock.lock().await;
         download_and_verify_model(app_handle, &models_dir, asset).await?;
     }
-    build_session(
-        &models_dir.join(asset.filename),
-        SessionKind::OneShot,
-        gpu,
-        None,
-    )
+    let model_path = models_dir.join(asset.filename);
+    #[cfg(target_os = "linux")]
+    if gpu
+        && !gpu_failed(&model_path)
+        && crate::ai::migraphx::enabled(app_handle)
+        && let Some(session) =
+            crate::ai::migraphx::load_session(app_handle, &model_path, false).await
+    {
+        return Ok(ModelSession {
+            session,
+            cpu_fallback: Some(CpuFallback {
+                model_path,
+                kind: SessionKind::OneShot,
+                patch: None,
+                fixed_dims: Vec::new(),
+            }),
+            generation: SESSION_GENERATION.load(Ordering::Relaxed),
+        });
+    }
+    build_session(&model_path, SessionKind::OneShot, gpu, None)
 }
 
 /// Loads a model on MIGraphX when it is turned on, otherwise with the default providers.
@@ -1756,9 +1770,7 @@ async fn load_model_session<'a>(
             let session = crate::ai::migraphx::load_session(
                 app_handle,
                 model_path,
-                patch,
-                fixed_dims,
-                half_precision_except,
+                half_precision_except.is_some(),
             )
             .await;
             (session, ai_init_lock.lock().await)
