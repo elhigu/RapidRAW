@@ -39,6 +39,12 @@
 //! back to 32 bits right after the layer that makes them. A denoise tile on the Radeon 890M takes
 //! 0.29 s instead of 0.36 s, and the output changes by at most 0.33% of its range.
 //!
+//! Full precision (WebGPU only) turns a half precision model into a float32 one, as WebGPU runs
+//! half precision layers in half precision where the CPU computes them in float32. The inpainting
+//! model builds its Fourier transform matrices from angles up to about 30000, which half precision
+//! rounds by up to 8, so on WebGPU its output differs from the CPU's by up to 77 of 255; in float32
+//! it matches the CPU's within 0.001.
+//!
 //! BiRefNet (foreground masks) gets two more rewrites, which let it run on WebGPU at all and make
 //! it faster on CPUs too:
 //! - Its patch step splits the image into up to 32×32 pieces and concatenates them, more buffers
@@ -441,6 +447,22 @@ impl<'a> Initializer<'a> {
                 .collect(),
         );
         self.changed = true;
+    }
+
+    fn convert_to_float(&mut self) -> Result<()> {
+        let raw = self
+            .raw_data
+            .as_ref()
+            .ok_or_else(|| anyhow!("initializer {} has no raw data", self.name))?;
+        let values: Vec<f32> = raw
+            .as_chunks::<2>()
+            .0
+            .iter()
+            .map(|&bytes| f16::from_le_bytes(bytes).to_f32())
+            .collect();
+        self.data_type = FLOAT;
+        self.set_floats(self.dims.clone(), &values);
+        Ok(())
     }
 
     fn convert_to_half(&mut self) -> Result<()> {
@@ -1323,6 +1345,21 @@ fn input_ranks(graph: &[Field]) -> Result<HashMap<String, usize>> {
     Ok(ranks)
 }
 
+fn float_cast(node: &Node) -> Result<Option<Node>> {
+    if node.op_type != "Cast"
+        || !matches!(node.attributes()?.get("to"), Some(Attribute::Int(to)) if *to == FLOAT16 as i64)
+    {
+        return Ok(None);
+    }
+    Ok(Some(Node::new(
+        &node.name()?,
+        "Cast",
+        node.inputs.clone(),
+        node.outputs.clone(),
+        &[int_attribute("to", FLOAT as i64)],
+    )))
+}
+
 fn int64_scalar(name: &str, value: i64) -> Vec<u8> {
     let mut tensor = Vec::new();
     put_int(&mut tensor, TENSOR_DATA_TYPE, INT64 as i64);
@@ -1335,6 +1372,7 @@ fn rewrite(
     model: &[u8],
     depth_to_space: bool,
     half_precision_except: Option<&[&str]>,
+    full_precision: bool,
 ) -> Result<Option<(Vec<u8>, Vec<String>)>> {
     let model_fields = fields(model)?;
     let graph_bytes = bytes_fields(&model_fields, MODEL_GRAPH)
@@ -1358,6 +1396,7 @@ fn rewrite(
         .map(Node::parse)
         .collect::<Result<Vec<_>>>()?;
     if half_precision_except.is_none()
+        && !full_precision
         && constants.is_empty()
         && !parsed.iter().any(|node| {
             matches!(
@@ -1381,9 +1420,25 @@ fn rewrite(
     for input in parsed.iter().flat_map(|node| &node.inputs) {
         *uses.entry(input.as_str()).or_default() += 1;
     }
+    let mut to_float = 0;
+    if full_precision {
+        ensure!(
+            !parsed.iter().any(|node| node.op_type == "Constant"),
+            "Constant nodes are not supported in full precision"
+        );
+        for initializer in initializers.iter_mut().filter(|i| i.data_type == FLOAT16) {
+            initializer.convert_to_float()?;
+            to_float += 1;
+        }
+    }
     let mut nodes = Vec::with_capacity(parsed.len());
     let mut converted = 0;
     for node in &parsed {
+        if full_precision && let Some(cast) = float_cast(node)? {
+            nodes.push(cast);
+            to_float += 1;
+            continue;
+        }
         let replacement = if node.op_type == "ConvTranspose" {
             conv_transpose_as_conv(node, &mut initializers, &index, &uses, depth_to_space)?
         } else {
@@ -1452,6 +1507,10 @@ fn rewrite(
         (converted, "ConvTranspose layers as Conv"),
         (patches, "patch splits as Reshape and Transpose"),
         (deformable, "deformable convolutions as GridSample"),
+        (
+            to_float,
+            "half precision weights and casts in full precision",
+        ),
     ]
     .into_iter()
     .filter(|&(count, _)| count > 0)
@@ -1495,7 +1554,7 @@ fn rewrite(
                 initializers_written = true;
             }
             GRAPH_NODE | GRAPH_INITIALIZER => {}
-            GRAPH_VALUE_INFO if half_precision_except.is_some() => {}
+            GRAPH_VALUE_INFO if half_precision_except.is_some() || to_float > 0 => {}
             GRAPH_INPUT if constants.iter().any(|(name, _)| name == input_name) => {}
             _ => new_graph.extend_from_slice(field.raw),
         }
@@ -1524,20 +1583,37 @@ pub fn rewrites_models(use_gpu: bool) -> bool {
     (use_gpu && cfg!(target_os = "linux")) || (!use_gpu && cfg!(target_arch = "x86_64"))
 }
 
-pub fn optimized_model(
-    model_path: &Path,
-    use_gpu: bool,
-    half_precision_except: Option<&[&str]>,
-) -> Option<Vec<u8>> {
+/// The precision a model runs in. Both conversions are only made for WebGPU.
+#[derive(Clone, Copy)]
+pub enum Precision<'a> {
+    /// As the model file has it.
+    Model,
+    /// Float weights in 16 bits, except the listed values, which are cast back to 32 bits.
+    Half(&'a [&'a str]),
+    /// A half precision model's weights and casts in 32 bits.
+    Full,
+}
+
+pub fn optimized_model(model_path: &Path, use_gpu: bool, precision: Precision) -> Option<Vec<u8>> {
     if !rewrites_models(use_gpu) {
         return None;
     }
     let depth_to_space = use_gpu;
-    let half_precision_except = half_precision_except.filter(|_| depth_to_space);
+    let (half_precision_except, full_precision) = match precision {
+        Precision::Half(except) if depth_to_space => (Some(except), false),
+        Precision::Full if depth_to_space => (None, true),
+        _ => (None, false),
+    };
     match fs::read(model_path)
         .map_err(anyhow::Error::from)
-        .and_then(|model| rewrite(&model, depth_to_space, half_precision_except))
-    {
+        .and_then(|model| {
+            rewrite(
+                &model,
+                depth_to_space,
+                half_precision_except,
+                full_precision,
+            )
+        }) {
         Ok(Some((model, changes))) => {
             log::info!(
                 "Rewrote {} in {}{}",

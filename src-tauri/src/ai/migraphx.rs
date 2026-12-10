@@ -12,6 +12,7 @@ use crate::ai::models::{
     UPSCALE_FILENAME, create_session_with, denoise_crop_as_slice, environment, get_models_dir,
     gpu_acceleration_enabled, gpu_half_precision_enabled, mark_gpu_active,
 };
+use crate::ai::onnx_rewrite::Precision;
 use once_cell::sync::{Lazy, OnceCell};
 use ort::session::Session;
 use ort::session::builder::SessionBuilder;
@@ -204,7 +205,10 @@ impl Compile<'_> {
             Some(&add_provider as AddProvider),
             self.spec.patch,
             self.spec.fixed_dims,
-            self.spec.half_precision_except.filter(|_| self.half),
+            self.spec
+                .half_precision_except
+                .filter(|_| self.half)
+                .map_or(Precision::Model, Precision::Half),
         )
     }
 }

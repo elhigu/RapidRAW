@@ -1,3 +1,4 @@
+use crate::ai::onnx_rewrite::Precision;
 use crate::ai::processing::{
     CachedDepthMap, Esam3Features, ImageEmbeddings, fixed_image_size, normal_input_size,
 };
@@ -738,7 +739,7 @@ fn compile_in_background(model_path: PathBuf) {
             true,
             None,
             &[],
-            None,
+            Precision::Model,
         ) {
             log::warn!(
                 "GPU acceleration unavailable for {}: {}",
@@ -844,18 +845,10 @@ fn create_session(
     use_gpu: bool,
     patch: Option<ModelPatch>,
     fixed_dims: &[(&str, i64)],
-    half_precision_except: Option<&[&str]>,
+    precision: Precision,
 ) -> ort::Result<Session> {
     let gpu = use_gpu.then_some(&add_gpu_provider as AddProvider);
-    create_session_with(
-        model_path,
-        model,
-        kind,
-        gpu,
-        patch,
-        fixed_dims,
-        half_precision_except,
-    )
+    create_session_with(model_path, model, kind, gpu, patch, fixed_dims, precision)
 }
 
 pub(super) fn create_session_with(
@@ -865,16 +858,14 @@ pub(super) fn create_session_with(
     gpu: Option<AddProvider>,
     patch: Option<ModelPatch>,
     fixed_dims: &[(&str, i64)],
-    half_precision_except: Option<&[&str]>,
+    precision: Precision,
 ) -> ort::Result<Session> {
     let use_gpu = gpu.is_some();
     #[cfg(target_os = "macos")]
     let _compiling = use_gpu.then(|| COREML_COMPILE.lock().unwrap_or_else(|e| e.into_inner()));
     let optimized = model
         .is_none()
-        .then(|| {
-            crate::ai::onnx_rewrite::optimized_model(model_path, use_gpu, half_precision_except)
-        })
+        .then(|| crate::ai::onnx_rewrite::optimized_model(model_path, use_gpu, precision))
         .flatten();
     let model = model.or(optimized.as_deref());
     let mut builder = session_builder()?;
@@ -922,7 +913,15 @@ fn build_session(
     use_gpu: bool,
     patch: Option<ModelPatch>,
 ) -> Result<Session> {
-    build_session_with_dims(model_path, None, kind, use_gpu, patch, &[], None)
+    build_session_with_dims(
+        model_path,
+        None,
+        kind,
+        use_gpu,
+        patch,
+        &[],
+        Precision::Model,
+    )
 }
 
 fn build_session_with_dims(
@@ -932,18 +931,10 @@ fn build_session_with_dims(
     use_gpu: bool,
     patch: Option<ModelPatch>,
     fixed_dims: &[(&str, i64)],
-    half_precision_except: Option<&[&str]>,
+    precision: Precision,
 ) -> Result<Session> {
     if use_gpu && GPU_STATUS.load(Ordering::Acquire) < GPU_FAILED && gpu_provider_available() {
-        match create_session(
-            model_path,
-            model,
-            kind,
-            true,
-            patch,
-            fixed_dims,
-            half_precision_except,
-        ) {
+        match create_session(model_path, model, kind, true, patch, fixed_dims, precision) {
             Ok(session) => {
                 mark_gpu_active();
                 return Ok(session);
@@ -956,7 +947,13 @@ fn build_session_with_dims(
         }
     }
     Ok(create_session(
-        model_path, model, kind, false, patch, fixed_dims, None,
+        model_path,
+        model,
+        kind,
+        false,
+        patch,
+        fixed_dims,
+        Precision::Model,
     )?)
 }
 
@@ -1488,7 +1485,7 @@ async fn load_session<'a>(
             use_gpu,
             patch,
             fixed_dims,
-            half_precision_except,
+            half_precision_except.map_or(Precision::Model, Precision::Half),
         )?,
     };
     Ok((session, guard))
@@ -1528,7 +1525,7 @@ pub async fn get_or_init_clip_models(
             use_gpu,
             None,
             &[],
-            None,
+            Precision::Model,
         )?))
     };
     let image_encoder = encoder("image_embeds")?;
@@ -1576,8 +1573,22 @@ pub async fn get_or_init_lama_model(
     let models_dir = get_models_dir(app_handle)?;
     download_and_verify_model(app_handle, &models_dir, &LAMA_ASSET).await?;
 
-    let model_path = models_dir.join(LAMA_FILENAME);
-    let session = build_session(&model_path, SessionKind::OneShot, false, None)?;
+    // The half precision model needs full precision on the GPU, which only WebGPU gets, and one
+    // input size so that WebGPU compiles its shaders only once.
+    let gpu = cfg!(target_os = "linux")
+        && gpu_acceleration_enabled(app_handle)
+        && gpu_provider_available();
+    let size = crate::ai::lama::LAMA_GPU_SIZE as i64;
+    let fixed_dims = [("batch", 1), ("height", size), ("width", size)];
+    let session = build_session_with_dims(
+        &models_dir.join(LAMA_FILENAME),
+        None,
+        SessionKind::OneShot,
+        gpu,
+        None,
+        if gpu { &fixed_dims } else { &[] },
+        Precision::Full,
+    )?;
     let lama_model = Arc::new(Mutex::new(session));
 
     ai_state_mutex
@@ -1614,7 +1625,7 @@ async fn normal_model_stream(
         normals_on_gpu(app_handle),
         None,
         &fixed_dims,
-        None,
+        Precision::Model,
     )
 }
 
