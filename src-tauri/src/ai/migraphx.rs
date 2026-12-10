@@ -1,5 +1,5 @@
-// AI denoise, upscaling and shake reduction on AMD GPUs through MIGraphX (ROCm), with AMD's
-// onnxruntime-ep-migraphx plugin. Other models keep using WebGPU.
+// AI denoise, upscaling, shake reduction and foreground masks on AMD GPUs through MIGraphX (ROCm),
+// with AMD's onnxruntime-ep-migraphx plugin. Other models keep using WebGPU.
 //
 // MIGraphX reads its settings from the environment once per process, and the best settings differ
 // between models. So each model is compiled by a helper process, this program started with
@@ -7,10 +7,10 @@
 // cache. A model whose best settings compile slowly gets a quick compile first and the slow one
 // later in the background, which pauses while AI models run.
 use crate::ai::models::{
-    AddProvider, DENOISE_FILENAME, DENOISE_HALF_PRECISION_EXCEPT, ModelPatch,
-    SHAKE_REDUCTION_FP16_FILENAME, SHAKE_REDUCTION_FP32_FILENAME, SessionKind, UPSCALE_DIMS,
-    UPSCALE_FILENAME, create_session_with, denoise_crop_as_slice, environment, get_models_dir,
-    gpu_acceleration_enabled, gpu_half_precision_enabled, mark_gpu_active,
+    AddProvider, BIREFNET_FP32_FILENAME, DENOISE_FILENAME, DENOISE_HALF_PRECISION_EXCEPT,
+    ModelPatch, SHAKE_REDUCTION_FP16_FILENAME, SHAKE_REDUCTION_FP32_FILENAME, SessionKind,
+    UPSCALE_DIMS, UPSCALE_FILENAME, create_session_with, denoise_crop_as_slice, environment,
+    get_models_dir, gpu_acceleration_enabled, gpu_half_precision_enabled, mark_gpu_active,
 };
 use once_cell::sync::{Lazy, OnceCell};
 use ort::session::Session;
@@ -44,8 +44,8 @@ const NOTIFY_AFTER: Duration = Duration::from_secs(3);
 /// Changes to the environment that `configure` sets up; None removes a variable.
 type Env = &'static [(&'static str, Option<&'static str>)];
 
-/// MLIR's kernels run shake reduction about 25% faster than MIOpen's. Tuning them for more than
-/// one candidate takes minutes and gains little.
+/// MLIR's kernels run shake reduction about 25% faster than MIOpen's, and MIOpen can't compile
+/// BiRefNet. Tuning them for more than one candidate takes minutes and gains little.
 const MLIR: Env = &[
     ("MIGRAPHX_DISABLE_MLIR", None),
     ("MIGRAPHX_MLIR_TUNE_LIMIT", Some("1")),
@@ -67,6 +67,8 @@ struct Spec {
     fixed_dims: &'static [(&'static str, i64)],
     half_precision_except: Option<&'static [&'static str]>,
     first: Env,
+    /// The first compile takes minutes, so the model uses the default providers until it is done.
+    background: bool,
     /// A slower compile that makes the model run faster, done after the first one.
     tuned: Option<Env>,
 }
@@ -78,6 +80,7 @@ const SPECS: &[Spec] = &[
         fixed_dims: &[],
         half_precision_except: Some(DENOISE_HALF_PRECISION_EXCEPT),
         first: &[],
+        background: false,
         tuned: None,
     },
     Spec {
@@ -86,6 +89,7 @@ const SPECS: &[Spec] = &[
         fixed_dims: UPSCALE_DIMS,
         half_precision_except: None,
         first: &[],
+        background: false,
         tuned: None,
     },
     Spec {
@@ -94,6 +98,7 @@ const SPECS: &[Spec] = &[
         fixed_dims: &[],
         half_precision_except: None,
         first: MLIR_UNTIMED,
+        background: true,
         tuned: Some(MLIR),
     },
     Spec {
@@ -102,7 +107,17 @@ const SPECS: &[Spec] = &[
         fixed_dims: &[],
         half_precision_except: None,
         first: MLIR_UNTIMED,
+        background: true,
         tuned: Some(MLIR),
+    },
+    Spec {
+        filename: BIREFNET_FP32_FILENAME,
+        patch: None,
+        fixed_dims: &[],
+        half_precision_except: None,
+        first: MLIR_UNTIMED,
+        background: true,
+        tuned: None,
     },
 ];
 
@@ -644,8 +659,8 @@ impl Drop for Tuning {
     }
 }
 
-/// Compiles the model in the background, first quickly and then tuned, unless that is running
-/// already.
+/// Compiles the model in the background, first quickly and then tuned if it has a tuned compile,
+/// unless that is running already.
 fn compile_in_background(app_handle: &tauri::AppHandle, model_path: &Path, half: bool) {
     let Some(root) = cache_root(app_handle) else {
         return;
@@ -699,7 +714,11 @@ pub(super) async fn load_session(
         .flatten()
 }
 
-fn session(app_handle: &tauri::AppHandle, model_path: &Path, half: bool) -> Option<Session> {
+pub(super) fn session(
+    app_handle: &tauri::AppHandle,
+    model_path: &Path,
+    half: bool,
+) -> Option<Session> {
     if !enabled(app_handle) || !register(app_handle) {
         return None;
     }
@@ -717,7 +736,7 @@ fn session(app_handle: &tauri::AppHandle, model_path: &Path, half: bool) -> Opti
             compile_in_background(app_handle, model_path, half);
         }
         Stage::First
-    } else if job.spec.tuned.is_some() {
+    } else if job.spec.background {
         compile_in_background(app_handle, model_path, half);
         return None;
     } else {
@@ -752,7 +771,7 @@ fn session(app_handle: &tauri::AppHandle, model_path: &Path, half: bool) -> Opti
 }
 
 /// Compiles the downloaded models for MIGraphX in the background, so that the first denoise,
-/// upscale or shake reduction doesn't wait for it.
+/// upscale, shake reduction or foreground mask doesn't wait for it.
 pub fn prepare(app_handle: &tauri::AppHandle, delay: Duration) {
     let app_handle = app_handle.clone();
     compiles().failed.clear();
@@ -774,7 +793,13 @@ pub fn prepare(app_handle: &tauri::AppHandle, delay: Duration) {
             } else {
                 SHAKE_REDUCTION_FP32_FILENAME
             };
-            for filename in [DENOISE_FILENAME, UPSCALE_FILENAME, shake_reduction] {
+            let models = [
+                DENOISE_FILENAME,
+                UPSCALE_FILENAME,
+                shake_reduction,
+                BIREFNET_FP32_FILENAME,
+            ];
+            for filename in models {
                 let model_path = models_dir.join(filename);
                 let Some(job) = Compile::new(&model_path, half, &root) else {
                     continue;
@@ -782,7 +807,7 @@ pub fn prepare(app_handle: &tauri::AppHandle, delay: Duration) {
                 if !model_path.is_file() {
                     continue;
                 }
-                if job.spec.tuned.is_some() {
+                if job.spec.background {
                     compile_in_background(&app_handle, &model_path, half);
                 } else if let Err(e) = compile(&app_handle, &job, Stage::First) {
                     let _ = app_handle.emit("migraphx-unavailable", e);

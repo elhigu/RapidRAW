@@ -605,6 +605,8 @@ pub fn run_birefnet_model(
     image: &DynamicImage,
     birefnet_session: &Mutex<Session>,
 ) -> Result<GrayImage> {
+    #[cfg(target_os = "linux")]
+    let _busy = crate::ai::migraphx::busy();
     let (width, height) = image.dimensions();
     let mut session = birefnet_session.lock().unwrap();
     let coarse = run_birefnet_pass(image, &mut session)?;

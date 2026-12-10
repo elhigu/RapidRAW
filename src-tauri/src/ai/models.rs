@@ -45,7 +45,7 @@ const BIREFNET_FP16_SHA256: &str =
 
 const BIREFNET_FP32_URL: &str = "https://huggingface.co/CyberTimon/RapidRAW-Models/resolve/main/birefnet_general_lite.onnx?download=true";
 
-const BIREFNET_FP32_FILENAME: &str = "birefnet_general_lite.onnx";
+pub(super) const BIREFNET_FP32_FILENAME: &str = "birefnet_general_lite.onnx";
 
 const BIREFNET_FP32_SHA256: &str =
     "5600024376f572a557870a5eb0afb1e5961636bef4e1e22132025467d0f03333";
@@ -388,6 +388,10 @@ pub struct AiModels {
     sam_encoder: Mutex<Option<SharedSession>>,
     sam_decoder: Mutex<Option<SharedSession>>,
     birefnet: Mutex<Option<SharedSession>>,
+    #[cfg(target_os = "linux")]
+    birefnet_migraphx: Mutex<Option<SharedSession>>,
+    #[cfg(target_os = "linux")]
+    app_handle: tauri::AppHandle,
     esam3_image_encoder: Mutex<Option<SharedSession>>,
     esam3_decoder: Mutex<Option<SharedSession>>,
     esam3_text_encoder: Mutex<Option<SharedSession>>,
@@ -474,7 +478,27 @@ impl AiModels {
         } else {
             BIREFNET_FP32_FILENAME
         };
+        #[cfg(target_os = "linux")]
+        if self.use_gpu
+            && let Some(session) = self.birefnet_on_migraphx(filename)
+        {
+            return Ok(session);
+        }
         self.session(&self.birefnet, filename, gpu_allowed_on_platform())
+    }
+
+    /// BiRefNet runs with the default providers until MIGraphX has compiled it in the background,
+    /// which takes minutes.
+    #[cfg(target_os = "linux")]
+    fn birefnet_on_migraphx(&self, filename: &str) -> Option<SharedSession> {
+        let mut slot = self.birefnet_migraphx.lock().unwrap();
+        if slot.is_none() {
+            let path = self.models_dir.join(filename);
+            let session = crate::ai::migraphx::session(&self.app_handle, &path, false)?;
+            *slot = Some(Arc::new(Mutex::new(session)));
+            self.birefnet.lock().unwrap().take();
+        }
+        slot.clone()
     }
 
     pub fn esam3_image_encoder(&self) -> Result<SharedSession> {
@@ -1221,6 +1245,10 @@ pub async fn get_or_init_ai_models(
                 sam_encoder: Mutex::new(None),
                 sam_decoder: Mutex::new(None),
                 birefnet: Mutex::new(None),
+                #[cfg(target_os = "linux")]
+                birefnet_migraphx: Mutex::new(None),
+                #[cfg(target_os = "linux")]
+                app_handle: app_handle.clone(),
                 esam3_image_encoder: Mutex::new(None),
                 esam3_decoder: Mutex::new(None),
                 esam3_text_encoder: Mutex::new(None),
