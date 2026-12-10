@@ -2904,7 +2904,7 @@
           "gpuAcceleration": "Akcelerace GPU",
           "gpuAccelerationDesc": "Spouští odšumění, masky, hloubkové mapy a značkování na grafické kartě. Vypněte, pokud funkce AI padají nebo dávají chybné výsledky.",
           "halfPrecision": "Poloviční přesnost",
-          "halfPrecisionDesc": "Spouští AI odšumění na grafické kartě s 16bitovou přesností. Je rychlejší, ale výsledek se může velmi mírně lišit.",
+          "halfPrecisionDesc": "Spouští AI odšumění a redukci roztřesení na grafické kartě s 16bitovou přesností. Je rychlejší, ale výsledek se může velmi mírně lišit.",
           "objectRemoval": "Odstranění objektů pomocí AI",
           "objectRemovalDesc": "Rychlé vymazání a základní retuš odstraní i stíny a odrazy a vytvoří realističtější pozadí. Při prvním použití stáhne 2,7 GB a nejlépe funguje s alespoň 8 GB grafické paměti.",
           "title": "Vestavěná AI"

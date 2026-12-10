@@ -2807,7 +2807,7 @@
           "gpuAcceleration": "Accelerazione GPU",
           "gpuAccelerationDesc": "Esegue riduzione del rumore, maschere, mappe di profondità e tagging sulla scheda grafica. Disattivala se le funzioni IA si bloccano o danno risultati errati.",
           "halfPrecision": "Mezza precisione",
-          "halfPrecisionDesc": "Esegue la riduzione rumore IA sulla scheda grafica con precisione a 16 bit. È più veloce, ma il risultato può differire molto leggermente.",
+          "halfPrecisionDesc": "Esegue la riduzione rumore IA e la riduzione del mosso sulla scheda grafica con precisione a 16 bit. È più veloce, ma il risultato può differire molto leggermente.",
           "objectRemoval": "Rimozione oggetti IA",
           "objectRemovalDesc": "La cancellazione rapida e l'inpainting semplice rimuovono anche ombre e riflessi e ricostruiscono uno sfondo più realistico. Scarica 2,7 GB al primo utilizzo e funziona meglio con almeno 8 GB di memoria grafica.",
           "title": "AI Integrata"

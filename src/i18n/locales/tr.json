@@ -2710,7 +2710,7 @@
           "gpuAcceleration": "GPU Hızlandırma",
           "gpuAccelerationDesc": "Gürültü gidermeyi, maskeleri, derinlik haritalarını ve etiketlemeyi grafik kartında çalıştırır. Yapay zekâ özellikleri çöküyor veya yanlış görünüyorsa kapatın.",
           "halfPrecision": "Yarım Hassasiyet",
-          "halfPrecisionDesc": "Yapay zekâ gürültü gidermeyi grafik kartında 16 bit hassasiyetle çalıştırır. Daha hızlıdır, ancak sonuç çok az farklı olabilir.",
+          "halfPrecisionDesc": "Yapay zekâ gürültü gidermeyi ve sarsıntı azaltmayı grafik kartında 16 bit hassasiyetle çalıştırır. Daha hızlıdır, ancak sonuç çok az farklı olabilir.",
           "objectRemoval": "Yapay Zekâ ile Nesne Silme",
           "objectRemovalDesc": "Hızlı Silme ve temel onarım, gölgeleri ve yansımaları da siler ve daha gerçekçi bir arka plan oluşturur. İlk kullanımda 2,7 GB indirir ve en az 8 GB grafik belleğiyle en iyi şekilde çalışır.",
           "title": "Yerleşik Yapay Zekâ"

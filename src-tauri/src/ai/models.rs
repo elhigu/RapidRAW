@@ -1623,7 +1623,7 @@ pub async fn load_shake_reduction_model(
     let gpu = gpu_acceleration_enabled(app_handle)
         && gpu_provider_available()
         && !gpu_failed(&models_dir.join(SHAKE_REDUCTION_FP16_FILENAME));
-    let asset = if gpu && half_precision_gpu() {
+    let asset = if gpu && (half_precision_gpu() || gpu_half_precision_enabled(app_handle)) {
         &SHAKE_REDUCTION_FP16_ASSET
     } else {
         &SHAKE_REDUCTION_FP32_ASSET

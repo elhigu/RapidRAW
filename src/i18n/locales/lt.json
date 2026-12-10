@@ -2904,7 +2904,7 @@
           "gpuAcceleration": "GPU spartinimas",
           "gpuAccelerationDesc": "Vykdo triukšmo slopinimą, kaukes, gylio žemėlapius ir žymėjimą vaizdo plokštėje. Išjunkite, jei DI funkcijos stringa ar veikia netinkamai.",
           "halfPrecision": "Pusinis tikslumas",
-          "halfPrecisionDesc": "Vykdo DI triukšmo slopinimą vaizdo plokštėje 16 bitų tikslumu. Tai greičiau, bet rezultatas gali labai nežymiai skirtis.",
+          "halfPrecisionDesc": "Vykdo DI triukšmo slopinimą ir drebėjimo mažinimą vaizdo plokštėje 16 bitų tikslumu. Tai greičiau, bet rezultatas gali labai nežymiai skirtis.",
           "objectRemoval": "DI objektų šalinimas",
           "objectRemovalDesc": "Greitas trynimas ir bazinis objektų užpildymas taip pat pašalina šešėlius ir atspindžius bei sukuria tikroviškesnį foną. Pirmą kartą naudojant atsisiunčiama 2,7 GB, geriausiai veikia su bent 8 GB vaizdo atminties.",
           "title": "Integruotas DI"

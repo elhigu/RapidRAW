@@ -2710,7 +2710,7 @@
           "gpuAcceleration": "GPU-Beschleunigung",
           "gpuAccelerationDesc": "Führt Entrauschen, Masken, Tiefenkarten und Tagging auf der Grafikkarte aus. Deaktiviere es, wenn KI-Funktionen abstürzen oder falsch aussehen.",
           "halfPrecision": "Halbe Genauigkeit",
-          "halfPrecisionDesc": "Führt KI-Entrauschen auf der Grafikkarte mit 16-Bit-Genauigkeit aus. Das ist schneller, aber das Ergebnis kann minimal abweichen.",
+          "halfPrecisionDesc": "Führt KI-Entrauschen und Verwacklungsreduzierung auf der Grafikkarte mit 16-Bit-Genauigkeit aus. Das ist schneller, aber das Ergebnis kann minimal abweichen.",
           "objectRemoval": "KI-Objektentfernung",
           "objectRemovalDesc": "Schnelles Löschen und einfaches Reparieren entfernen auch Schatten und Spiegelungen und bauen einen realistischeren Hintergrund auf. Lädt bei der ersten Nutzung 2,7 GB herunter und läuft am besten mit mindestens 8 GB Grafikspeicher.",
           "title": "Integrierte KI"

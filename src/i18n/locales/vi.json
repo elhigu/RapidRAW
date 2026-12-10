@@ -2687,7 +2687,7 @@
           "gpuAcceleration": "Tăng tốc bằng card đồ hoạ",
           "gpuAccelerationDesc": "Chạy khử nhiễu, mask, bản đồ độ sâu và gắn thẻ trên card đồ hoạ. Tắt đi nếu tính năng AI bị treo hoặc cho kết quả sai.",
           "halfPrecision": "Độ chính xác nửa",
-          "halfPrecisionDesc": "Chạy khử nhiễu AI trên card đồ hoạ với độ chính xác 16-bit. Nhanh hơn, nhưng kết quả có thể khác đi rất ít.",
+          "halfPrecisionDesc": "Chạy khử nhiễu AI và giảm rung máy trên card đồ hoạ với độ chính xác 16-bit. Nhanh hơn, nhưng kết quả có thể khác đi rất ít.",
           "objectRemoval": "Xoá vật thể bằng AI",
           "objectRemovalDesc": "Xoá nhanh và lấp vùng cơ bản cũng xoá bóng đổ và phản chiếu, đồng thời dựng lại nền chân thực hơn. Tải xuống 2,7 GB trong lần dùng đầu tiên và hoạt động tốt nhất với ít nhất 8 GB bộ nhớ đồ hoạ.",
           "title": "AI có sẵn"
