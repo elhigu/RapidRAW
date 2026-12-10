@@ -7,11 +7,29 @@ use ort::value::Tensor;
 use rayon::prelude::*;
 use std::sync::Mutex;
 
+pub const LAMA_GPU_SIZE: u32 = 768;
+
 const LAMA_PIXEL_BUDGET: f32 = 768.0 * 768.0;
+
+const LAMA_MIN_PAD: u32 = 128;
 
 const LAMA_PATCH_RADIUS: i32 = 3;
 
 const LAMA_PATCH_MATCH_ITERS: u32 = 6;
+
+fn fixed_input_size(session: &Session) -> Option<u32> {
+    let shape = session.inputs().first()?.dtype().tensor_shape()?;
+    shape
+        .last()
+        .filter(|&&size| size > 0)
+        .map(|&size| size as u32)
+}
+
+fn square_window(min: u32, max: u32, side: u32, limit: u32) -> (u32, u32) {
+    let size = side.min(limit);
+    let center = (min + max).div_ceil(2);
+    (center.saturating_sub(size / 2).min(limit - size), size)
+}
 
 fn dilate_mask(mask: &[bool], w: usize, h: usize, r: usize) -> Vec<bool> {
     let mut horiz = vec![false; w * h];
@@ -199,6 +217,74 @@ pub fn run_lama_inpainting(
     mask: &GrayImage,
     lama_session: &Mutex<Session>,
 ) -> Result<(RgbaImage, u32, u32)> {
+    inpaint(image, mask, lama_session, None)
+}
+
+/// Fills a mask that is too long for one window at the CPU path's scale window by window along
+/// the mask. Each window sees the fill of the earlier ones and keeps the rest of the mask as a hole.
+fn inpaint_in_tiles(
+    image: &DynamicImage,
+    mask: &GrayImage,
+    lama_session: &Mutex<Session>,
+    (min_x, min_y, max_x, max_y): (u32, u32, u32, u32),
+    size: u32,
+    scale: f32,
+) -> Result<(RgbaImage, u32, u32)> {
+    let (w, h) = image.dimensions();
+    let side = (size as f32 / scale) as u32;
+    let step = side - 2 * LAMA_MIN_PAD;
+    let x0 = min_x.saturating_sub(side / 2);
+    let y0 = min_y.saturating_sub(side / 2);
+    let region_w = (max_x + side / 2).min(w - 1) - x0 + 1;
+    let region_h = (max_y + side / 2).min(h - 1) - y0 + 1;
+    let mut region =
+        DynamicImage::ImageRgba8(image.crop_imm(x0, y0, region_w, region_h).to_rgba8());
+    let mut remaining = imageops::crop_imm(mask, x0, y0, region_w, region_h).to_image();
+
+    let (mask_w, mask_h) = (max_x - min_x + 1, max_y - min_y + 1);
+    let (nx, ny) = (mask_w.div_ceil(step), mask_h.div_ceil(step));
+    let (tile_w, tile_h) = (mask_w.div_ceil(nx), mask_h.div_ceil(ny));
+    for ty in 0..ny {
+        for tx in 0..nx {
+            let tx0 = min_x - x0 + tx * tile_w;
+            let ty0 = min_y - y0 + ty * tile_h;
+            let tx1 = (tx0 + tile_w).min(max_x - x0 + 1) - 1;
+            let ty1 = (ty0 + tile_h).min(max_y - y0 + 1) - 1;
+            let in_tile = |x: u32, y: u32| x >= tx0 && x <= tx1 && y >= ty0 && y <= ty1;
+            if !remaining
+                .enumerate_pixels()
+                .any(|(x, y, p)| p[0] > 0 && in_tile(x, y))
+            {
+                continue;
+            }
+            let (patch, px, py) = inpaint(
+                &region,
+                &remaining,
+                lama_session,
+                Some((scale, (tx0, ty0, tx1, ty1))),
+            )?;
+            let filled = region.as_mut_rgba8().unwrap();
+            for (x, y, p) in patch.enumerate_pixels() {
+                if in_tile(x + px, y + py) {
+                    filled.put_pixel(x + px, y + py, *p);
+                }
+            }
+            for (x, y, p) in remaining.enumerate_pixels_mut() {
+                if in_tile(x, y) {
+                    p[0] = 0;
+                }
+            }
+        }
+    }
+    Ok((region.into_rgba8(), x0, y0))
+}
+
+fn inpaint(
+    image: &DynamicImage,
+    mask: &GrayImage,
+    lama_session: &Mutex<Session>,
+    tile: Option<(f32, (u32, u32, u32, u32))>,
+) -> Result<(RgbaImage, u32, u32)> {
     let (w, h) = image.dimensions();
 
     let (mut min_x, mut min_y) = (w, h);
@@ -218,27 +304,56 @@ pub fn run_lama_inpainting(
     if !has_mask {
         return Ok((image.to_rgba8(), 0, 0));
     }
+    if let Some((_, bounds)) = tile {
+        (min_x, min_y, max_x, max_y) = bounds;
+    }
 
     let mask_w = max_x - min_x + 1;
     let mask_h = max_y - min_y + 1;
 
-    let pad_x = 128.max((mask_w as f32 * 1.5) as u32);
-    let pad_y = 128.max((mask_h as f32 * 1.5) as u32);
+    let pad_x = LAMA_MIN_PAD.max((mask_w as f32 * 1.5) as u32);
+    let pad_y = LAMA_MIN_PAD.max((mask_h as f32 * 1.5) as u32);
 
-    let x0 = min_x.saturating_sub(pad_x);
-    let y0 = min_y.saturating_sub(pad_y);
+    let mut x0 = min_x.saturating_sub(pad_x);
+    let mut y0 = min_y.saturating_sub(pad_y);
     let x1 = (max_x + pad_x).min(w.saturating_sub(1));
     let y1 = (max_y + pad_y).min(h.saturating_sub(1));
 
-    let crop_w = x1 - x0 + 1;
-    let crop_h = y1 - y0 + 1;
+    let mut crop_w = x1 - x0 + 1;
+    let mut crop_h = y1 - y0 + 1;
+
+    let mut scale = (LAMA_PIXEL_BUDGET / (crop_w as f32 * crop_h as f32))
+        .sqrt()
+        .min(1.0);
+
+    let fixed_size = fixed_input_size(&lama_session.lock().unwrap());
+    if let Some(size) = fixed_size {
+        match tile {
+            Some((tile_scale, _)) => scale = tile_scale,
+            None if mask_w.max(mask_h) + 2 * LAMA_MIN_PAD > (size as f32 / scale) as u32 => {
+                return inpaint_in_tiles(
+                    image,
+                    mask,
+                    lama_session,
+                    (min_x, min_y, max_x, max_y),
+                    size,
+                    scale,
+                );
+            }
+            None => {}
+        }
+        let side = (size as f32 / scale)
+            .min(w.max(h) as f32)
+            .max(size as f32)
+            .round() as u32;
+        scale = size as f32 / side as f32;
+        (x0, crop_w) = square_window(min_x, max_x, side, w);
+        (y0, crop_h) = square_window(min_y, max_y, side, h);
+    }
 
     let cropped_img = image.crop_imm(x0, y0, crop_w, crop_h).to_rgba8();
     let cropped_mask = imageops::crop_imm(mask, x0, y0, crop_w, crop_h).to_image();
 
-    let scale = (LAMA_PIXEL_BUDGET / (crop_w as f32 * crop_h as f32))
-        .sqrt()
-        .min(1.0);
     let fw = ((crop_w as f32 * scale).round() as u32).max(1);
     let fh = ((crop_h as f32 * scale).round() as u32).max(1);
     let needs_downscale = fw != crop_w || fh != crop_h;
@@ -253,8 +368,10 @@ pub fn run_lama_inpainting(
     };
 
     let align = 32u32;
-    let tensor_w = fw.div_ceil(align) * align;
-    let tensor_h = fh.div_ceil(align) * align;
+    let (tensor_w, tensor_h) = match fixed_size {
+        Some(size) => (size, size),
+        None => (fw.div_ceil(align) * align, fh.div_ceil(align) * align),
+    };
 
     let mut img_tensor = Array::<f32, _>::zeros((1, 3, tensor_h as usize, tensor_w as usize));
     let mut msk_tensor = Array::<f32, _>::zeros((1, 1, tensor_h as usize, tensor_w as usize));
@@ -277,7 +394,9 @@ pub fn run_lama_inpainting(
 
     let output_tensor = {
         let mut session = lama_session.lock().unwrap();
-        let outputs = session.run(ort::inputs!["image" => t_img, "mask" => t_msk])?;
+        let outputs = crate::ai::models::gpu_inference(
+            session.run(ort::inputs!["image" => t_img, "mask" => t_msk]),
+        )?;
         outputs[0].try_extract_array::<f32>()?.to_owned()
     };
 
