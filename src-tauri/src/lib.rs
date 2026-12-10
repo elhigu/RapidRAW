@@ -128,6 +128,10 @@ pub fn run() {
         .build_global();
 
     let args: Vec<String> = std::env::args().skip(1).collect();
+    #[cfg(target_os = "linux")]
+    if let Some(code) = crate::ai::migraphx::run_compile_helper(&args) {
+        std::process::exit(code);
+    }
     let launch_req = resolve_gui_launch_paths(
         parse_launch_args(&args),
         &std::env::current_dir().unwrap_or_default(),
