@@ -106,6 +106,8 @@ fn run_tiled(
     scale: u32,
     on_progress: &dyn Fn(f32),
 ) -> Result<Rgb32FImage> {
+    #[cfg(target_os = "linux")]
+    let _busy = crate::ai::migraphx::busy();
     let s = scale as usize;
     let (width, height) = (img.width() as usize, img.height() as usize);
     let (out_w, out_h) = (width * s, height * s);
