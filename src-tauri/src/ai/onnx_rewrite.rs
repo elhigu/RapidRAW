@@ -35,13 +35,17 @@
 //! weights are left as they are.
 
 use anyhow::{Result, anyhow, bail, ensure};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::path::Path;
 
 const MODEL_GRAPH: u32 = 7;
 const GRAPH_NODE: u32 = 1;
 const GRAPH_INITIALIZER: u32 = 5;
+const GRAPH_INPUT: u32 = 11;
+const GRAPH_OUTPUT: u32 = 12;
+const GRAPH_VALUE_INFO: u32 = 13;
+const VALUE_INFO_NAME: u32 = 1;
 const NODE_INPUT: u32 = 1;
 const NODE_OUTPUT: u32 = 2;
 const NODE_NAME: u32 = 3;
@@ -637,4 +641,86 @@ pub fn optimized_model(model_path: &Path, use_gpu: bool) -> Option<Vec<u8>> {
             None
         }
     }
+}
+
+fn graph_fields<'a>(model_fields: &[Field<'a>]) -> Result<Vec<Field<'a>>> {
+    fields(
+        bytes_fields(model_fields, MODEL_GRAPH)
+            .next()
+            .ok_or_else(|| anyhow!("model has no graph"))?,
+    )
+}
+
+/// Returns the part of a model that computes `outputs`, with only the nodes, weights and inputs
+/// they need, so a model with two independent branches can run one of them on its own.
+pub fn extract_model(model: &[u8], outputs: &[&str]) -> Result<Vec<u8>> {
+    let model_fields = fields(model)?;
+    let graph = graph_fields(&model_fields)?;
+    let nodes = bytes_fields(&graph, GRAPH_NODE)
+        .map(Node::parse)
+        .collect::<Result<Vec<_>>>()?;
+    let producers: HashMap<&str, usize> = nodes
+        .iter()
+        .enumerate()
+        .flat_map(|(i, node)| node.outputs.iter().map(move |output| (output.as_str(), i)))
+        .collect();
+
+    let mut needed: HashSet<&str> = outputs.iter().copied().collect();
+    let mut pending = outputs.to_vec();
+    let mut keep = vec![false; nodes.len()];
+    while let Some(name) = pending.pop() {
+        let &i = producers
+            .get(name)
+            .ok_or_else(|| anyhow!("{} is not computed by the model", name))?;
+        if !keep[i] {
+            keep[i] = true;
+            for input in nodes[i].inputs.iter().filter(|input| !input.is_empty()) {
+                if needed.insert(input.as_str()) && producers.contains_key(input.as_str()) {
+                    pending.push(input);
+                }
+            }
+        }
+    }
+
+    let mut new_graph = Vec::new();
+    let mut node_index = 0;
+    for field in &graph {
+        let name = |number| match field.value {
+            Value::Bytes(bytes) => string(&fields(bytes)?, number),
+            _ => Ok(String::new()),
+        };
+        let kept = match field.number {
+            GRAPH_NODE => {
+                node_index += 1;
+                keep[node_index - 1]
+            }
+            GRAPH_INITIALIZER => needed.contains(name(TENSOR_NAME)?.as_str()),
+            GRAPH_INPUT | GRAPH_VALUE_INFO => needed.contains(name(VALUE_INFO_NAME)?.as_str()),
+            GRAPH_OUTPUT => outputs.contains(&name(VALUE_INFO_NAME)?.as_str()),
+            _ => true,
+        };
+        if kept {
+            new_graph.extend_from_slice(field.raw);
+        }
+    }
+
+    let mut out = Vec::with_capacity(new_graph.len() + 1024);
+    for field in &model_fields {
+        if field.number == MODEL_GRAPH {
+            put_bytes(&mut out, MODEL_GRAPH, &new_graph);
+        } else {
+            out.extend_from_slice(field.raw);
+        }
+    }
+    Ok(out)
+}
+
+pub fn float_initializer(model: &[u8], name: &str) -> Result<Vec<f32>> {
+    let graph = graph_fields(&fields(model)?)?;
+    for bytes in bytes_fields(&graph, GRAPH_INITIALIZER) {
+        if string(&fields(bytes)?, TENSOR_NAME)? == name {
+            return Initializer::parse(bytes)?.floats();
+        }
+    }
+    bail!("model has no initializer {}", name)
 }

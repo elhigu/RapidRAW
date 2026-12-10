@@ -4,8 +4,7 @@ pub mod hierarchy;
 use anyhow::Result;
 use futures::stream::{self, StreamExt};
 use image::{DynamicImage, imageops::FilterType};
-use ndarray::{Array, Axis};
-use ort::session::Session;
+use ndarray::{Array, Array2, Axis, Ix2};
 use ort::value::Tensor;
 use rayon::prelude::*;
 use std::collections::{HashMap, HashSet};
@@ -13,10 +12,10 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use tauri::{AppHandle, Emitter, Manager, State};
-use tokenizers::Tokenizer;
 use tokio::task::JoinHandle;
 use walkdir::WalkDir;
 
+use crate::ai::models::ClipModels;
 use crate::app::settings::load_settings;
 use crate::app::state::AppState;
 use crate::decode::formats::is_supported_image_file;
@@ -149,24 +148,17 @@ pub fn extract_color_tags(image: &DynamicImage) -> Vec<String> {
     }
 }
 
-pub fn generate_tags_with_clip(
-    image: &DynamicImage,
-    clip_session_mutex: &Mutex<Session>,
-    tokenizer: &Tokenizer,
-    custom_tags: Option<Vec<String>>,
-    max_tags: usize,
-) -> Result<Vec<String>> {
-    let image_input = preprocess_clip_image(image);
+fn tag_embeddings(clip_models: &ClipModels, tags: &[String]) -> Result<Arc<Array2<f32>>> {
+    let mut cached = clip_models.text_embeddings.lock().unwrap();
+    if let Some((cached_tags, embeddings)) = cached.as_ref()
+        && cached_tags == tags
+    {
+        return Ok(embeddings.clone());
+    }
 
-    let is_custom = custom_tags.as_ref().map(|t| !t.is_empty()).unwrap_or(false);
-    let text_inputs: Vec<String> = if is_custom {
-        custom_tags.as_ref().unwrap().clone()
-    } else {
-        TAG_CANDIDATES.iter().map(|&s| s.to_string()).collect()
-    };
-
-    let encodings = tokenizer
-        .encode_batch(text_inputs.clone(), true)
+    let encodings = clip_models
+        .tokenizer
+        .encode_batch(tags.to_vec(), true)
         .map_err(|e| anyhow::anyhow!(e.to_string()))?;
 
     let max_len = encodings
@@ -194,28 +186,53 @@ pub fn generate_tags_with_clip(
         mask_data.extend_from_slice(&mask);
     }
 
-    let ids_array = Array::from_shape_vec((text_inputs.len(), max_len), ids_data)?;
-    let mask_array = Array::from_shape_vec((text_inputs.len(), max_len), mask_data)?;
+    let ids_val = Tensor::from_array(Array::from_shape_vec((tags.len(), max_len), ids_data)?)?;
+    let mask_val = Tensor::from_array(Array::from_shape_vec((tags.len(), max_len), mask_data)?)?;
 
-    let image_input_dyn = image_input.into_dyn();
-    let ids_array_dyn = ids_array.into_dyn();
-    let mask_array_dyn = mask_array.into_dyn();
+    let mut text_encoder = clip_models.text_encoder.lock().unwrap();
+    let outputs = crate::ai::models::gpu_inference(text_encoder.run(ort::inputs![
+        "input_ids" => ids_val,
+        "attention_mask" => mask_val
+    ]))?;
+    let embeddings = Arc::new(
+        outputs[0]
+            .try_extract_array::<f32>()?
+            .into_dimensionality::<Ix2>()?
+            .to_owned(),
+    );
+    *cached = Some((tags.to_vec(), embeddings.clone()));
+    Ok(embeddings)
+}
 
-    let image_layout = image_input_dyn.as_standard_layout();
-    let ids_layout = ids_array_dyn.as_standard_layout();
-    let mask_layout = mask_array_dyn.as_standard_layout();
+pub fn generate_tags_with_clip(
+    image: &DynamicImage,
+    clip_models: &ClipModels,
+    custom_tags: Option<Vec<String>>,
+    max_tags: usize,
+) -> Result<Vec<String>> {
+    let image_input = preprocess_clip_image(image);
 
-    let image_val = Tensor::from_array(image_layout.into_owned())?;
-    let ids_val = Tensor::from_array(ids_layout.into_owned())?;
-    let mask_val = Tensor::from_array(mask_layout.into_owned())?;
+    let is_custom = custom_tags.as_ref().map(|t| !t.is_empty()).unwrap_or(false);
+    let text_inputs: Vec<String> = if is_custom {
+        custom_tags.as_ref().unwrap().clone()
+    } else {
+        TAG_CANDIDATES.iter().map(|&s| s.to_string()).collect()
+    };
+    let text_embeddings = tag_embeddings(clip_models, &text_inputs)?;
 
-    let mut clip_session = clip_session_mutex.lock().unwrap();
-    let outputs = crate::ai::models::gpu_inference(
-        clip_session.run(ort::inputs![ids_val, image_val, mask_val]),
-    )?;
+    let image_val = Tensor::from_array(image_input)?;
+    let image_embedding = {
+        let mut image_encoder = clip_models.image_encoder.lock().unwrap();
+        let outputs = crate::ai::models::gpu_inference(
+            image_encoder.run(ort::inputs!["pixel_values" => image_val]),
+        )?;
+        outputs[0]
+            .try_extract_array::<f32>()?
+            .into_dimensionality::<Ix2>()?
+            .to_owned()
+    };
 
-    let logits_dyn = outputs[0].try_extract_array::<f32>()?.to_owned();
-    let logits = logits_dyn.into_dimensionality::<ndarray::Dim<[usize; 2]>>()?;
+    let logits = image_embedding.dot(&text_embeddings.t()) * clip_models.logit_scale;
     let probs = softmax(&logits);
 
     let confidence_threshold = 0.005;
@@ -383,8 +400,7 @@ pub async fn start_background_indexing(
                         Ok(image) => {
                             if let Ok(ai_tags) = generate_tags_with_clip(
                                 &image,
-                                &clip_models_inner.model,
-                                &clip_models_inner.tokenizer,
+                                &clip_models_inner,
                                 (*tags_inner).clone(),
                                 ai_tag_count,
                             ) {
