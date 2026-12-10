@@ -2505,7 +2505,7 @@
           "gpuAcceleration": "Akceleracja GPU",
           "gpuAccelerationDesc": "Uruchamia odszumianie, maski, mapy głębi i tagowanie na karcie graficznej. Wyłącz, jeśli funkcje AI się zawieszają lub dają złe wyniki.",
           "halfPrecision": "Połowiczna precyzja",
-          "halfPrecisionDesc": "Uruchamia odszumianie AI na karcie graficznej z 16-bitową precyzją. Jest szybsze, ale wynik może się bardzo nieznacznie różnić.",
+          "halfPrecisionDesc": "Uruchamia odszumianie AI i redukcję poruszenia na karcie graficznej z 16-bitową precyzją. Jest szybsze, ale wynik może się bardzo nieznacznie różnić.",
           "migraphx": "AMD MIGraphX",
           "migraphxDesc": "Uruchamia odszumianie AI i RapidRes przez ROCm MIGraphX firmy AMD, które na obsługiwanych kartach graficznych Radeon działa znacznie szybciej. Po włączeniu modele są przygotowywane dla Twojej karty graficznej w tle, co za pierwszym razem trwa około minuty.",
           "migraphxNoAccess": "Wymaga dostępu do /dev/kfd. Dodaj swojego użytkownika do grupy render i zaloguj się ponownie.",

@@ -2357,7 +2357,7 @@
           "gpuAcceleration": "GPU 加速",
           "gpuAccelerationDesc": "在显卡上运行降噪、蒙版、深度图和标签。如果 AI 功能崩溃或结果异常，请关闭此选项。",
           "halfPrecision": "半精度",
-          "halfPrecisionDesc": "在显卡上以 16 位精度运行 AI 降噪。速度更快，但结果可能会有极其细微的差异。",
+          "halfPrecisionDesc": "在显卡上以 16 位精度运行 AI 降噪和防抖修复。速度更快，但结果可能会有极其细微的差异。",
           "migraphx": "AMD MIGraphX",
           "migraphxDesc": "通过 AMD ROCm MIGraphX 运行 AI 降噪和 RapidRes，在受支持的 Radeon 显卡上速度快得多。开启后会在后台为你的显卡准备模型，首次大约需要一分钟。",
           "migraphxNoAccess": "需要 /dev/kfd 的访问权限。请将你的用户加入 render 组并重新登录。",

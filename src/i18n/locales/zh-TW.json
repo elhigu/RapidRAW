@@ -2357,7 +2357,7 @@
           "gpuAcceleration": "GPU 加速",
           "gpuAccelerationDesc": "在顯示卡上執行降噪、遮色片、深度圖和標籤。如果 AI 功能當機或結果異常，請關閉此選項。",
           "halfPrecision": "半精度",
-          "halfPrecisionDesc": "在顯示卡上以 16 位元精度執行 AI 降噪。速度更快，但結果可能會有極其細微的差異。",
+          "halfPrecisionDesc": "在顯示卡上以 16 位元精度執行 AI 降噪和防手震修復。速度更快，但結果可能會有極其細微的差異。",
           "migraphx": "AMD MIGraphX",
           "migraphxDesc": "透過 AMD ROCm MIGraphX 執行 AI 降噪和 RapidRes，在支援的 Radeon 顯示卡上速度快得多。開啟後會在背景為你的顯示卡準備模型，首次大約需要一分鐘。",
           "migraphxNoAccess": "需要 /dev/kfd 的存取權限。請將你的使用者加入 render 群組並重新登入。",

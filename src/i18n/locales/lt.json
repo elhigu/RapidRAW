@@ -2505,7 +2505,7 @@
           "gpuAcceleration": "GPU spartinimas",
           "gpuAccelerationDesc": "Vykdo triukšmo slopinimą, kaukes, gylio žemėlapius ir žymėjimą vaizdo plokštėje. Išjunkite, jei DI funkcijos stringa ar veikia netinkamai.",
           "halfPrecision": "Pusinis tikslumas",
-          "halfPrecisionDesc": "Vykdo DI triukšmo slopinimą vaizdo plokštėje 16 bitų tikslumu. Tai greičiau, bet rezultatas gali labai nežymiai skirtis.",
+          "halfPrecisionDesc": "Vykdo DI triukšmo slopinimą ir drebėjimo mažinimą vaizdo plokštėje 16 bitų tikslumu. Tai greičiau, bet rezultatas gali labai nežymiai skirtis.",
           "migraphx": "AMD MIGraphX",
           "migraphxDesc": "DI triukšmo mažinimą ir RapidRes vykdo per AMD ROCm MIGraphX, kuris palaikomose Radeon vaizdo plokštėse yra daug greitesnis. Įjungus modeliai jūsų vaizdo plokštei paruošiami fone, pirmą kartą tai užtrunka maždaug minutę.",
           "migraphxNoAccess": "Reikia prieigos prie /dev/kfd. Pridėkite savo naudotoją prie render grupės ir prisijunkite iš naujo.",

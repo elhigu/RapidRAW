@@ -2357,7 +2357,7 @@
           "gpuAcceleration": "GPU 가속",
           "gpuAccelerationDesc": "노이즈 제거, 마스크, 깊이 맵, 태그 지정을 그래픽 카드에서 실행합니다. AI 기능이 충돌하거나 결과가 이상하면 끄세요.",
           "halfPrecision": "반정밀도",
-          "halfPrecisionDesc": "AI 노이즈 제거를 그래픽 카드에서 16비트 정밀도로 실행합니다. 더 빠르지만 결과가 아주 약간 다를 수 있습니다.",
+          "halfPrecisionDesc": "AI 노이즈 제거와 흔들림 감소를 그래픽 카드에서 16비트 정밀도로 실행합니다. 더 빠르지만 결과가 아주 약간 다를 수 있습니다.",
           "migraphx": "AMD MIGraphX",
           "migraphxDesc": "AI 노이즈 제거와 RapidRes를 AMD ROCm MIGraphX로 실행하며, 지원되는 Radeon 그래픽 카드에서 훨씬 빠릅니다. 켜면 그래픽 카드에 맞는 모델을 백그라운드에서 준비하며, 처음에는 약 1분이 걸립니다.",
           "migraphxNoAccess": "/dev/kfd에 대한 접근 권한이 필요합니다. 사용자를 render 그룹에 추가하고 다시 로그인하세요.",

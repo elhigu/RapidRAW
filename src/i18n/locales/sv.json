@@ -2357,7 +2357,7 @@
           "gpuAcceleration": "GPU-acceleration",
           "gpuAccelerationDesc": "Kör brusreducering, masker, djupkartor och taggning på grafikkortet. Stäng av detta om AI-funktioner kraschar eller ser fel ut.",
           "halfPrecision": "Halv precision",
-          "halfPrecisionDesc": "Kör AI-brusreducering på grafikkortet med 16-bitars precision. Det går snabbare, men resultatet kan skilja sig mycket lite.",
+          "halfPrecisionDesc": "Kör AI-brusreducering och skakreducering på grafikkortet med 16-bitars precision. Det går snabbare, men resultatet kan skilja sig mycket lite.",
           "migraphx": "AMD MIGraphX",
           "migraphxDesc": "Kör AI-brusreducering och RapidRes via AMD:s ROCm MIGraphX, som är mycket snabbare på grafikkort från Radeon som stöds. När du slår på det förbereds modellerna för ditt grafikkort i bakgrunden, vilket tar ungefär en minut första gången.",
           "migraphxNoAccess": "Kräver åtkomst till /dev/kfd. Lägg till din användare i gruppen render och logga in igen.",

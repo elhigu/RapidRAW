@@ -2357,7 +2357,7 @@
           "gpuAcceleration": "GPU-Beschleunigung",
           "gpuAccelerationDesc": "Führt Entrauschen, Masken, Tiefenkarten und Tagging auf der Grafikkarte aus. Deaktiviere es, wenn KI-Funktionen abstürzen oder falsch aussehen.",
           "halfPrecision": "Halbe Genauigkeit",
-          "halfPrecisionDesc": "Führt KI-Entrauschen auf der Grafikkarte mit 16-Bit-Genauigkeit aus. Das ist schneller, aber das Ergebnis kann minimal abweichen.",
+          "halfPrecisionDesc": "Führt KI-Entrauschen und Verwacklungsreduzierung auf der Grafikkarte mit 16-Bit-Genauigkeit aus. Das ist schneller, aber das Ergebnis kann minimal abweichen.",
           "migraphx": "AMD MIGraphX",
           "migraphxDesc": "Führt die KI-Rauschunterdrückung und RapidRes über AMDs ROCm MIGraphX aus, das auf unterstützten Radeon-Grafikkarten deutlich schneller ist. Beim Einschalten werden die Modelle im Hintergrund für deine Grafikkarte vorbereitet, was beim ersten Mal etwa eine Minute dauert.",
           "migraphxNoAccess": "Benötigt Zugriff auf /dev/kfd. Füge deinen Benutzer zur Gruppe render hinzu und melde dich neu an.",

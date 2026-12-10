@@ -2431,7 +2431,7 @@
           "gpuAcceleration": "Aceleración por GPU",
           "gpuAccelerationDesc": "Ejecuta la reducción de ruido, las máscaras, los mapas de profundidad y el etiquetado en la tarjeta gráfica. Desactívala si las funciones de IA fallan o dan resultados incorrectos.",
           "halfPrecision": "Media precisión",
-          "halfPrecisionDesc": "Ejecuta la reducción de ruido con IA en la tarjeta gráfica con precisión de 16 bits. Es más rápido, pero el resultado puede variar muy ligeramente.",
+          "halfPrecisionDesc": "Ejecuta la reducción de ruido con IA y la reducción de trepidación en la tarjeta gráfica con precisión de 16 bits. Es más rápido, pero el resultado puede variar muy ligeramente.",
           "migraphx": "AMD MIGraphX",
           "migraphxDesc": "Ejecuta la reducción de ruido con IA y RapidRes mediante MIGraphX de ROCm de AMD, que es mucho más rápido en las tarjetas gráficas Radeon compatibles. Al activarlo, los modelos se preparan para tu tarjeta gráfica en segundo plano, lo que la primera vez tarda aproximadamente un minuto.",
           "migraphxNoAccess": "Necesita acceso a /dev/kfd. Añade tu usuario al grupo render y vuelve a iniciar sesión.",
