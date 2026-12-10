@@ -469,7 +469,7 @@ impl AiModels {
         } else {
             BIREFNET_FP32_FILENAME
         };
-        self.session(&self.birefnet, filename, half_precision_gpu())
+        self.session(&self.birefnet, filename, gpu_allowed_on_platform())
     }
 
     pub fn esam3_image_encoder(&self) -> Result<SharedSession> {
