@@ -21,11 +21,29 @@ Opening a folder of 604 raws for the first time from a Samba share mounted by GN
 Full-resolution recordings: [network-share.mp4](docs/fork/network-share.mp4), [network-share-realtime.mp4](docs/fork/network-share-realtime.mp4) (real time throughout).
 
 > [!NOTE]
-> **About this fork:** based on upstream RapidRAW 1.7.3, it fixes performance bottlenecks found on Linux on an AMD Ryzen AI 9 laptop (Ryzen AI 9 HX 375 with Radeon 890M). Most of the fixes are not specific to that hardware, so RapidRAW should be faster on other systems too. Apart from AI denoise, none of them changes how photos look: exported images were checked to be byte-identical to upstream, and previews decode to the same pixels. The fixes are offered upstream as separate pull requests. Five are merged: [#1790](https://github.com/CyberTimon/RapidRAW/pull/1790) and [#1959](https://github.com/CyberTimon/RapidRAW/pull/1959) are part of RapidRAW 1.6.7, and [#2054](https://github.com/CyberTimon/RapidRAW/pull/2054), [#2056](https://github.com/CyberTimon/RapidRAW/pull/2056) and [#2060](https://github.com/CyberTimon/RapidRAW/pull/2060) of RapidRAW 1.7.0. Only Linux builds have been tested. Linux downloads with all the fixes are on this fork's [Releases page](https://github.com/elhigu/RapidRAW/releases).
+> **About this fork:** based on upstream RapidRAW 1.7.3, it fixes performance bottlenecks found on Linux on an AMD Ryzen AI 9 laptop (Ryzen AI 9 HX 375 with Radeon 890M). Most of the fixes are not specific to that hardware, so RapidRAW should be faster on other systems too. Apart from the AI features, none of them changes how photos look: exported images were checked to be byte-identical to upstream, and previews decode to the same pixels. The AI features give the same results as upstream within rounding, as listed below. The fixes are offered upstream as separate pull requests. Five are merged: [#1790](https://github.com/CyberTimon/RapidRAW/pull/1790) and [#1959](https://github.com/CyberTimon/RapidRAW/pull/1959) are part of RapidRAW 1.6.7, and [#2054](https://github.com/CyberTimon/RapidRAW/pull/2054), [#2056](https://github.com/CyberTimon/RapidRAW/pull/2056) and [#2060](https://github.com/CyberTimon/RapidRAW/pull/2060) of RapidRAW 1.7.0. Only Linux builds have been tested. Linux downloads with all the fixes are on this fork's [Releases page](https://github.com/elhigu/RapidRAW/releases).
 
 ## Performance fixes in this fork
 
-Most of this fork's speedups are now part of upstream RapidRAW (see below). Measured with `rapidraw bench` on a 12 MP Sony A7S II and a 26 MP Sony a6700 raw, this fork's image pipeline runs at the same speed as upstream's main branch. What the fork still adds is mostly in the culling view, in moving from photo to photo and in AI denoise, which the benchmark doesn't measure:
+Most of this fork's speedups are now part of upstream RapidRAW (see below). Measured with `rapidraw bench` on a 12 MP Sony A7S II and a 26 MP Sony a6700 raw, this fork's image pipeline runs at the same speed as upstream's main branch. What the fork still adds is mostly in the culling view, in moving from photo to photo and in the AI features, which the benchmark doesn't measure.
+
+### AI features compared to upstream
+
+Measured on Linux on the Radeon 890M with 24–26 MP raws. MIGraphX needs AMD's ROCm, see below.
+
+| AI feature | Upstream 1.7.3 | This fork |
+|---|---|---|
+| AI denoise, GPU | 351 s | 64 s, 49 s with Half Precision, 15 s with MIGraphX and Half Precision |
+| AI denoise, CPU | 210–220 s | 185 s |
+| Shake reduction, per photo | 215 s | 113 s with Half Precision, 41 s with MIGraphX and Half Precision |
+| RapidRes 2x upscale, export | 51 s | 26 s with MIGraphX |
+| Foreground mask | 13.1 s (CPU) | 3.2 s (GPU) |
+| Inpainting | 7.6–10.6 s (CPU) | 2.6–3.9 s (GPU) |
+| AI tagging, per photo | 0.34–0.43 s | 0.04–0.09 s |
+| Relight normal map | 0.95–1.0 s | 0.79–0.83 s |
+
+### Changes
+
 
 - **Live slider previews in the culling view:** dragging a slider updates the photo continuously, as in the editor, instead of only after release, and the full-resolution render waits until no slider is being dragged. On Windows and macOS this applies when the wgpu renderer is turned off.
 - **No hidden renders behind the editor:** with the library in culling mode, the hidden culling view re-rendered the photo at full resolution after every edit in the editor. It now waits until the library is shown again.
@@ -33,6 +51,12 @@ Most of this fork's speedups are now part of upstream RapidRAW (see below). Meas
 - **Faster AI denoise** ([#2301](https://github.com/CyberTimon/RapidRAW/pull/2301)): with GPU acceleration on Linux, denoising a 24 MP raw on the Radeon 890M takes 64 s instead of 351 s, and on x86-64 CPUs it is about 14% faster. AI masks also get faster on the GPU. On the GPU the output is the same as upstream's, and on the CPU it differs only by float rounding.
 - **Half precision AI denoise on Linux** ([#2304](https://github.com/CyberTimon/RapidRAW/pull/2304)): an opt-in "Half Precision" setting under GPU Acceleration runs AI denoise on the GPU in 16-bit floats, 49 s instead of 63 s for a 24 MP raw. The result differs from full precision by at most 0.33% of the output range.
 - **AI denoise on AMD ROCm MIGraphX on Linux** ([#2315](https://github.com/CyberTimon/RapidRAW/pull/2315)): an opt-in "AMD MIGraphX" setting runs AI denoise through AMD's ROCm instead of WebGPU, 26 s instead of 111 s for a 25.6 MP raw (15 s instead of 48 s with Half Precision). RapidRAW doesn't ship ROCm: AMD's `onnxruntime-ep-migraphx` plugin has to be installed with pip (about 4.4 GB, see the pull request for the command), and the first denoise compiles the model for the graphics card, which takes about a minute.
+- **Shake reduction with Half Precision and MIGraphX on Linux** (this fork only): with Half Precision on, shake reduction uses upstream's 16-bit model on the GPU, 113 s instead of 215 s for a 25 MP photo, differing by at most 0.63% of the output range. With AMD MIGraphX it takes 41 s. Its first compile takes about one and a half minutes and runs in the background while shake reduction uses WebGPU, and a slower, better tuned compile follows in the background while no AI model is running.
+- **RapidRes upscaling on MIGraphX on Linux** (this fork only): exporting a 25 MP raw with 2x RapidRes takes 26 s instead of 51 s. The first compile takes about 25 s.
+- **Foreground masks on the GPU on Linux** (this fork only): the foreground model (BiRefNet) needs more storage buffers than WebGPU allows, so upstream runs it on the CPU on Linux. The fork rewrites two parts of the model into simpler operations when it is loaded, which lets it run fully on WebGPU and also makes it faster on x86-64 CPUs. A mask for a 24 MP raw takes 3.2 s instead of 13.1 s (8.0 s on the CPU). Masks differ from upstream's by at most two steps of 255, in about 500 of 20 million pixels.
+- **Inpainting on the GPU on Linux** (this fork only): upstream runs inpainting (LaMa) on the CPU because its 16-bit model gives wrong colors on GPUs, up to 77 of 255 off. The fork converts the model to 32-bit floats when it is loaded and runs it on WebGPU with a fixed 768×768 input, so the GPU compiles it only once. A removal takes 2.6–3.9 s instead of 7.6–10.6 s, and the model's output matches the CPU's within 0.001. Long thin masks, such as a 3000 px power line, are filled in several 768×768 windows along the line at the same resolution as before, in about 3.3 s instead of 11–13 s.
+- **Faster AI tagging** (this fork only): tagging ran CLIP's text encoder on all 590 tag texts for every photo. The fork encodes the tag texts once per session, so each photo only runs the image encoder: 35–87 ms per photo instead of 0.34–0.43 s on the GPU, and 89–284 ms instead of 1.0–2.3 s on the CPU. The tags are identical.
+- **Relight normal maps fully on the GPU** (this fork only): the normal map model (MoGe) is loaded for the photo's exact size, which moves the last part of it from the CPU to WebGPU: 0.79–0.83 s instead of 0.95–1.0 s per map, matching upstream's within one step of 255.
 
 Now in upstream RapidRAW: the fix for multi-second memory compaction stalls on Linux, parallel raw post-processing and the reliable decoded-image cache (from #1790 and #1959, in 1.6.7), and fast folders on network shares (#2054), GPU shaders compiled once instead of every time the GPU processor grows (#2056) and preview JPEGs encoded on all CPU cores (#2060), in 1.7.0. RapidRAW 1.7.0 also preloads the next and previous photo in the editor itself, so this fork's own preloading was dropped. RapidRAW 1.6.7 also does several things itself that earlier builds of this fork did: it skips GPU blurs that no adjustment uses, avoids copying unedited images, decodes raws straight to RGB, rotates raws in parallel, keeps one GPU processor for portrait and landscape photos, and has a rewritten raw noise reduction. Those fixes are no longer part of this fork.
 
