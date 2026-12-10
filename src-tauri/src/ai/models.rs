@@ -2,7 +2,7 @@ use crate::ai::processing::{CachedDepthMap, Esam3Features, ImageEmbeddings};
 use crate::effects::maps::EffectMapKind;
 use crate::masks::face::FaceAnalysis;
 use anyhow::Result;
-use ndarray::{Array, IxDyn};
+use ndarray::{Array, Array2, IxDyn};
 use once_cell::sync::OnceCell;
 use ort::editor::{Graph, Model, Node, ONNX_DOMAIN, Opset};
 use ort::environment::Environment;
@@ -729,7 +729,15 @@ fn compile_in_background(model_path: PathBuf) {
         return;
     }
     std::thread::spawn(move || {
-        if let Err(e) = create_session(&model_path, SessionKind::OneShot, true, None, &[], None) {
+        if let Err(e) = create_session(
+            &model_path,
+            None,
+            SessionKind::OneShot,
+            true,
+            None,
+            &[],
+            None,
+        ) {
             log::warn!(
                 "GPU acceleration unavailable for {}: {}",
                 model_path.display(),
@@ -829,6 +837,7 @@ pub(super) type AddProvider<'a> = &'a dyn Fn(SessionBuilder, &Path) -> ort::Resu
 
 fn create_session(
     model_path: &Path,
+    model: Option<&[u8]>,
     kind: SessionKind,
     use_gpu: bool,
     patch: Option<ModelPatch>,
@@ -838,6 +847,7 @@ fn create_session(
     let gpu = use_gpu.then_some(&add_gpu_provider as AddProvider);
     create_session_with(
         model_path,
+        model,
         kind,
         gpu,
         patch,
@@ -848,6 +858,7 @@ fn create_session(
 
 pub(super) fn create_session_with(
     model_path: &Path,
+    model: Option<&[u8]>,
     kind: SessionKind,
     gpu: Option<AddProvider>,
     patch: Option<ModelPatch>,
@@ -857,8 +868,13 @@ pub(super) fn create_session_with(
     let use_gpu = gpu.is_some();
     #[cfg(target_os = "macos")]
     let _compiling = use_gpu.then(|| COREML_COMPILE.lock().unwrap_or_else(|e| e.into_inner()));
-    let model =
-        crate::ai::onnx_rewrite::optimized_model(model_path, use_gpu, half_precision_except);
+    let optimized = model
+        .is_none()
+        .then(|| {
+            crate::ai::onnx_rewrite::optimized_model(model_path, use_gpu, half_precision_except)
+        })
+        .flatten();
+    let model = model.or(optimized.as_deref());
     let mut builder = session_builder()?;
     if use_gpu || kind == SessionKind::OneShot {
         builder = builder.with_memory_pattern(false)?;
@@ -879,14 +895,14 @@ pub(super) fn create_session_with(
     let session = match patch {
         Some(patch) => {
             let patch = patch()?;
-            let mut session = match &model {
+            let mut session = match model {
                 Some(model) => builder.edit_from_memory(model)?,
                 None => builder.edit_from_file(model_path)?,
             };
             session.apply_model(&patch)?;
             session.into_session()
         }
-        None => match &model {
+        None => match model {
             Some(model) => builder.commit_from_memory(model),
             None => builder.commit_from_file(model_path),
         },
@@ -904,11 +920,12 @@ fn build_session(
     use_gpu: bool,
     patch: Option<ModelPatch>,
 ) -> Result<Session> {
-    build_session_with_dims(model_path, kind, use_gpu, patch, &[], None)
+    build_session_with_dims(model_path, None, kind, use_gpu, patch, &[], None)
 }
 
 fn build_session_with_dims(
     model_path: &Path,
+    model: Option<&[u8]>,
     kind: SessionKind,
     use_gpu: bool,
     patch: Option<ModelPatch>,
@@ -918,6 +935,7 @@ fn build_session_with_dims(
     if use_gpu && GPU_STATUS.load(Ordering::Acquire) < GPU_FAILED && gpu_provider_available() {
         match create_session(
             model_path,
+            model,
             kind,
             true,
             patch,
@@ -936,7 +954,7 @@ fn build_session_with_dims(
         }
     }
     Ok(create_session(
-        model_path, kind, false, patch, fixed_dims, None,
+        model_path, model, kind, false, patch, fixed_dims, None,
     )?)
 }
 
@@ -983,9 +1001,14 @@ pub fn reset_ai_sessions(ai_state_mutex: &Mutex<Option<AiState>>) {
     GPU_STATUS.store(GPU_IDLE, Ordering::Release);
 }
 
+type TagEmbeddings = (Vec<String>, Arc<Array2<f32>>);
+
 pub struct ClipModels {
-    pub model: Mutex<Session>,
+    pub image_encoder: Mutex<Session>,
+    pub text_encoder: Mutex<Session>,
+    pub logit_scale: f32,
     pub tokenizer: Tokenizer,
+    pub text_embeddings: Mutex<Option<TagEmbeddings>>,
 }
 
 pub(super) fn get_models_dir(app_handle: &tauri::AppHandle) -> Result<PathBuf> {
@@ -1458,6 +1481,7 @@ async fn load_session<'a>(
         Some(session) => session,
         None => build_session_with_dims(
             model_path,
+            None,
             SessionKind::Persistent,
             use_gpu,
             patch,
@@ -1489,17 +1513,39 @@ pub async fn get_or_init_clip_models(
     download_and_verify_model(app_handle, &models_dir, &CLIP_TOKENIZER_ASSET).await?;
     let clip_tokenizer_path = models_dir.join(CLIP_TOKENIZER_FILENAME);
 
+    // The image and the tag texts are encoded separately, so the tag embeddings can be reused.
     let clip_model_path = models_dir.join(CLIP_MODEL_FILENAME);
-    let model = Mutex::new(build_session(
-        &clip_model_path,
-        SessionKind::Persistent,
-        gpu_allowed_on_platform() && gpu_acceleration_enabled(app_handle),
-        None,
-    )?);
+    let model = fs::read(&clip_model_path)?;
+    let use_gpu = gpu_allowed_on_platform() && gpu_acceleration_enabled(app_handle);
+    let encoder = |output: &str| -> Result<Mutex<Session>> {
+        let part = crate::ai::onnx_rewrite::extract_model(&model, &[output])?;
+        Ok(Mutex::new(build_session_with_dims(
+            &clip_model_path,
+            Some(&part),
+            SessionKind::Persistent,
+            use_gpu,
+            None,
+            &[],
+            None,
+        )?))
+    };
+    let image_encoder = encoder("image_embeds")?;
+    let text_encoder = encoder("text_embeds")?;
+    let logit_scale = crate::ai::onnx_rewrite::float_initializer(&model, "logit_scale")?
+        .first()
+        .ok_or_else(|| anyhow::anyhow!("empty CLIP logit scale"))?
+        .exp();
+    drop(model);
     let tokenizer =
         Tokenizer::from_file(clip_tokenizer_path).map_err(|e| anyhow::anyhow!(e.to_string()))?;
 
-    let clip_models = Arc::new(ClipModels { model, tokenizer });
+    let clip_models = Arc::new(ClipModels {
+        image_encoder,
+        text_encoder,
+        logit_scale,
+        tokenizer,
+        text_embeddings: Mutex::new(None),
+    });
 
     ai_state_mutex
         .lock()

@@ -198,6 +198,7 @@ impl Compile<'_> {
         };
         create_session_with(
             self.model_path,
+            None,
             // A one-shot session would get a DirectML option that the plugin rejects.
             SessionKind::Persistent,
             Some(&add_provider as AddProvider),
