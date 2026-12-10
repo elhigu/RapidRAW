@@ -158,9 +158,14 @@ const DEPTH_SHA256: &str = "d2b11a11c1d4a12b47608fa65a17ee9a4c605b55ee1730c8e3b5
 
 const NORMAL_URL: &str = "https://huggingface.co/CyberTimon/RapidRAW-Models/resolve/main/moge-2-vits-normal-onnx.onnx?download=true";
 
-const NORMAL_FILENAME: &str = "moge-2-vits-normal-onnx.onnx";
+pub(super) const NORMAL_FILENAME: &str = "moge-2-vits-normal-onnx.onnx";
 
 const NORMAL_SHA256: &str = "24eacb5dc7a2c54c7bc98f7de085ffbed79ad006ea5b664c2c2cdc02ff3a52f0";
+
+pub(super) const NORMAL_LANDSCAPE_DIMS: &[(&str, i64)] =
+    &[("batch_size", 1), ("height", 512), ("width", 768)];
+pub(super) const NORMAL_PORTRAIT_DIMS: &[(&str, i64)] =
+    &[("batch_size", 1), ("height", 768), ("width", 512)];
 
 type SharedSession = Arc<Mutex<Session>>;
 
@@ -1419,7 +1424,7 @@ pub async fn load_shake_reduction_model(
     if gpu
         && crate::ai::migraphx::enabled(app_handle)
         && let Some(session) =
-            crate::ai::migraphx::load_session(app_handle, &model_path, false).await
+            crate::ai::migraphx::load_session(app_handle, &model_path, None, false).await
     {
         return Ok(session);
     }
@@ -1444,6 +1449,7 @@ async fn load_session<'a>(
         let session = crate::ai::migraphx::load_session(
             app_handle,
             model_path,
+            None,
             half_precision_except.is_some(),
         )
         .await;
@@ -1553,6 +1559,16 @@ async fn normal_model_stream(
         let _guard = ai_init_lock.lock().await;
         download_and_verify_model(app_handle, &models_dir, &NORMAL_ASSET).await?;
     }
+    let model_path = models_dir.join(NORMAL_FILENAME);
+    #[cfg(target_os = "linux")]
+    if normals_on_gpu(app_handle)
+        && crate::ai::migraphx::enabled(app_handle)
+        && let Some((variant, _)) = image_size.and_then(crate::ai::migraphx::normal_variant)
+        && let Some(session) =
+            crate::ai::migraphx::load_session(app_handle, &model_path, Some(variant), false).await
+    {
+        return Ok(session);
+    }
     let fixed_dims = match normal_session_size(app_handle, image_size) {
         Some((width, height)) => vec![
             ("batch_size", 1),
@@ -1562,7 +1578,7 @@ async fn normal_model_stream(
         None => Vec::new(),
     };
     build_session_with_dims(
-        &models_dir.join(NORMAL_FILENAME),
+        &model_path,
         SessionKind::Persistent,
         normals_on_gpu(app_handle),
         None,
@@ -1583,6 +1599,17 @@ fn normal_session_size(
         .filter(|_| crate::ai::onnx_rewrite::rewrites_models(normals_on_gpu(app_handle)))
 }
 
+/// The size MoGe is compiled for on MIGraphX for images of this shape, if any.
+#[cfg(target_os = "linux")]
+fn compiled_normal_size(image_size: (u32, u32)) -> Option<(u32, u32)> {
+    crate::ai::migraphx::normal_variant(image_size).map(|(_, size)| size)
+}
+
+#[cfg(not(target_os = "linux"))]
+fn compiled_normal_size(_image_size: (u32, u32)) -> Option<(u32, u32)> {
+    None
+}
+
 pub fn normals_on_gpu(app_handle: &tauri::AppHandle) -> bool {
     gpu_allowed_on_platform() && gpu_acceleration_enabled(app_handle)
 }
@@ -1596,7 +1623,10 @@ pub async fn effect_map_session(
 ) -> Result<Session> {
     let normal_size = normal_session_size(app_handle, image_size);
     let fits = |session: &Session| {
-        kind != EffectMapKind::Normal || fixed_image_size(session) == normal_size
+        let fixed = fixed_image_size(session);
+        kind != EffectMapKind::Normal
+            || fixed == normal_size
+            || fixed.is_some() && fixed == image_size.and_then(compiled_normal_size)
     };
     let parked = {
         let mut parked = PARKED_SESSIONS.lock().unwrap();

@@ -1,5 +1,5 @@
-// AI denoise, upscaling and shake reduction on AMD GPUs through MIGraphX (ROCm), with AMD's
-// onnxruntime-ep-migraphx plugin. Other models keep using WebGPU.
+// AI denoise, upscaling, shake reduction and relight's normal maps on AMD GPUs through MIGraphX
+// (ROCm), with AMD's onnxruntime-ep-migraphx plugin. Other models keep using WebGPU.
 //
 // MIGraphX reads its settings from the environment once per process, and the best settings differ
 // between models. So each model is compiled by a helper process, this program started with
@@ -7,9 +7,10 @@
 // cache. A model whose best settings compile slowly gets a quick compile first and the slow one
 // later in the background, which pauses while AI models run.
 use crate::ai::models::{
-    AddProvider, DENOISE_FILENAME, DENOISE_HALF_PRECISION_EXCEPT, ModelPatch,
-    SHAKE_REDUCTION_FP16_FILENAME, SHAKE_REDUCTION_FP32_FILENAME, SessionKind, UPSCALE_DIMS,
-    UPSCALE_FILENAME, create_session_with, denoise_crop_as_slice, environment, get_models_dir,
+    AddProvider, DENOISE_FILENAME, DENOISE_HALF_PRECISION_EXCEPT, ModelPatch, NORMAL_FILENAME,
+    NORMAL_LANDSCAPE_DIMS, NORMAL_PORTRAIT_DIMS, SHAKE_REDUCTION_FP16_FILENAME,
+    SHAKE_REDUCTION_FP32_FILENAME, SessionKind, UPSCALE_DIMS, UPSCALE_FILENAME,
+    create_session_with, denoise_crop_as_slice, environment, get_models_dir,
     gpu_acceleration_enabled, gpu_half_precision_enabled, mark_gpu_active,
 };
 use once_cell::sync::{Lazy, OnceCell};
@@ -63,52 +64,113 @@ const MLIR_UNTIMED: Env = &[
 
 struct Spec {
     filename: &'static str,
+    /// Tells apart the compiles of one model for different input sizes.
+    variant: Option<&'static str>,
     patch: Option<ModelPatch>,
     fixed_dims: &'static [(&'static str, i64)],
     half_precision_except: Option<&'static [&'static str]>,
     first: Env,
     /// A slower compile that makes the model run faster, done after the first one.
     tuned: Option<Env>,
+    /// Whether loads use the default providers while the model compiles, instead of waiting.
+    background: bool,
 }
 
 const SPECS: &[Spec] = &[
     Spec {
         filename: DENOISE_FILENAME,
+        variant: None,
         patch: Some(denoise_crop_as_slice),
         fixed_dims: &[],
         half_precision_except: Some(DENOISE_HALF_PRECISION_EXCEPT),
         first: &[],
         tuned: None,
+        background: false,
     },
     Spec {
         filename: UPSCALE_FILENAME,
+        variant: None,
         patch: None,
         fixed_dims: UPSCALE_DIMS,
         half_precision_except: None,
         first: &[],
         tuned: None,
+        background: false,
     },
     Spec {
         filename: SHAKE_REDUCTION_FP16_FILENAME,
+        variant: None,
         patch: None,
         fixed_dims: &[],
         half_precision_except: None,
         first: MLIR_UNTIMED,
         tuned: Some(MLIR),
+        background: true,
     },
     Spec {
         filename: SHAKE_REDUCTION_FP32_FILENAME,
+        variant: None,
         patch: None,
         fixed_dims: &[],
         half_precision_except: None,
         first: MLIR_UNTIMED,
         tuned: Some(MLIR),
+        background: true,
+    },
+    // MoGe compiles in under a minute without timing its kernels, and timing them doesn't make it
+    // faster.
+    Spec {
+        filename: NORMAL_FILENAME,
+        variant: Some(NORMAL_LANDSCAPE),
+        patch: None,
+        fixed_dims: NORMAL_LANDSCAPE_DIMS,
+        half_precision_except: None,
+        first: MLIR_UNTIMED,
+        tuned: None,
+        background: true,
+    },
+    Spec {
+        filename: NORMAL_FILENAME,
+        variant: Some(NORMAL_PORTRAIT),
+        patch: None,
+        fixed_dims: NORMAL_PORTRAIT_DIMS,
+        half_precision_except: None,
+        first: MLIR_UNTIMED,
+        tuned: None,
+        background: true,
     },
 ];
 
-fn spec(model_path: &Path) -> Option<&'static Spec> {
+const NORMAL_LANDSCAPE: &str = "landscape";
+const NORMAL_PORTRAIT: &str = "portrait";
+
+fn spec(model_path: &Path, variant: Option<&str>) -> Option<&'static Spec> {
     let filename = model_path.file_name()?;
-    SPECS.iter().find(|spec| spec.filename == filename)
+    SPECS
+        .iter()
+        .find(|spec| spec.filename == filename && spec.variant == variant)
+}
+
+/// Whether images of these sizes have the same aspect ratio, give or take 1%.
+fn same_aspect((w1, h1): (u32, u32), (w2, h2): (u32, u32)) -> bool {
+    (f64::from(w1) * f64::from(h2) / (f64::from(h1) * f64::from(w2)) - 1.0).abs() < 0.01
+}
+
+/// MoGe is compiled for one 3:2 and one 2:3 image size: the variant and size for images of this
+/// shape. Images of other shapes use WebGPU, because stretched to one of these sizes their normals
+/// turn by 4 to 6 degrees on average.
+pub(super) fn normal_variant(image_size: (u32, u32)) -> Option<(&'static str, (u32, u32))> {
+    SPECS
+        .iter()
+        .filter(|spec| spec.filename == NORMAL_FILENAME)
+        .find_map(|spec| {
+            let dim = |name| {
+                let (_, size) = spec.fixed_dims.iter().find(|(dim, _)| *dim == name)?;
+                u32::try_from(*size).ok()
+            };
+            let size = dim("width").zip(dim("height"))?;
+            same_aspect(image_size, size).then_some((spec.variant?, size))
+        })
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -135,8 +197,13 @@ struct Compile<'a> {
 }
 
 impl Compile<'_> {
-    fn new<'a>(model_path: &'a Path, half: bool, root: &'a Path) -> Option<Compile<'a>> {
-        let spec = spec(model_path)?;
+    fn new<'a>(
+        model_path: &'a Path,
+        variant: Option<&str>,
+        half: bool,
+        root: &'a Path,
+    ) -> Option<Compile<'a>> {
+        let spec = spec(model_path, variant)?;
         let half = half && spec.half_precision_except.is_some();
         Some(Compile {
             spec,
@@ -146,11 +213,18 @@ impl Compile<'_> {
         })
     }
 
+    fn name(&self) -> String {
+        match self.spec.variant {
+            Some(variant) => format!("{}.{}", self.spec.filename, variant),
+            None => self.spec.filename.to_string(),
+        }
+    }
+
     fn marker(&self, stage: Stage) -> PathBuf {
         let precision = if self.half { "half" } else { "full" };
         stage
             .dir(self.root)
-            .join(format!("{}.{}.ready", self.spec.filename, precision))
+            .join(format!("{}.{}.ready", self.name(), precision))
     }
 
     /// Changes when the model, the plugin or the settings change.
@@ -219,7 +293,8 @@ pub fn run_compile_helper(args: &[String]) -> Option<i32> {
     }
     let (model_path, root) = (Path::new(model_path), Path::new(root));
     let result = (|| {
-        let compile = Compile::new(model_path, precision == "half", root)
+        let variant = std::env::var("RAPIDRAW_MIGRAPHX_VARIANT").ok();
+        let compile = Compile::new(model_path, variant.as_deref(), precision == "half", root)
             .ok_or_else(|| ort::Error::new("Unknown model"))?;
         let stage = match std::env::var("RAPIDRAW_MIGRAPHX_STAGE").as_deref() {
             Ok("tuned") => Stage::Tuned,
@@ -437,7 +512,7 @@ fn compile(app_handle: &tauri::AppHandle, job: &Compile, stage: Stage) -> Result
             Ok(()) => {
                 log::info!(
                     "Compiled {} for MIGraphX ({}) in {:.1?}",
-                    job.spec.filename,
+                    job.name(),
                     if stage == Stage::Tuned {
                         "tuned"
                     } else {
@@ -450,7 +525,7 @@ fn compile(app_handle: &tauri::AppHandle, job: &Compile, stage: Stage) -> Result
                     job.remove_first_compile();
                 }
             }
-            Err(e) => log::warn!("Compiling {} for MIGraphX failed: {}", job.spec.filename, e),
+            Err(e) => log::warn!("Compiling {} for MIGraphX failed: {}", job.name(), e),
         }
         let mut state = compiles();
         state.running.remove(&marker);
@@ -491,12 +566,15 @@ fn run_helper(
             "MIGRAPHX_PROBLEM_CACHE",
             job.root
                 .join("problem_cache")
-                .join(format!("{}.json", job.spec.filename)),
+                .join(format!("{}.json", job.name())),
         )
         .env("AMD_COMGR_CACHE_DIR", job.root.join("comgr"))
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::piped());
+    if let Some(variant) = job.spec.variant {
+        command.env("RAPIDRAW_MIGRAPHX_VARIANT", variant);
+    }
     let env = match stage {
         Stage::First => job.spec.first,
         Stage::Tuned => job.spec.tuned.unwrap_or_default(),
@@ -646,11 +724,17 @@ impl Drop for Tuning {
 
 /// Compiles the model in the background, first quickly and then tuned, unless that is running
 /// already.
-fn compile_in_background(app_handle: &tauri::AppHandle, model_path: &Path, half: bool) {
+fn compile_in_background(
+    app_handle: &tauri::AppHandle,
+    model_path: &Path,
+    variant: Option<&'static str>,
+    half: bool,
+) {
     let Some(root) = cache_root(app_handle) else {
         return;
     };
-    let Some(key) = Compile::new(model_path, half, &root).map(|job| job.marker(Stage::First))
+    let Some(key) =
+        Compile::new(model_path, variant, half, &root).map(|job| job.marker(Stage::First))
     else {
         return;
     };
@@ -665,7 +749,7 @@ fn compile_in_background(app_handle: &tauri::AppHandle, model_path: &Path, half:
     let spawned = std::thread::Builder::new()
         .name("migraphx-compile".into())
         .spawn(move || {
-            if let Some(job) = Compile::new(&model_path, half, &root) {
+            if let Some(job) = Compile::new(&model_path, variant, half, &root) {
                 match compile(&app_handle, &job, Stage::First) {
                     Ok(()) => {
                         if job.spec.tuned.is_some() {
@@ -685,21 +769,26 @@ fn compile_in_background(app_handle: &tauri::AppHandle, model_path: &Path, half:
 }
 
 /// A model on MIGraphX, loaded on a blocking thread. None makes the caller use the default
-/// providers: when MIGraphX is off or failed, or while a model whose compile takes minutes is
-/// compiled in the background.
+/// providers: when MIGraphX is off or failed, or while a model is compiled in the background.
 pub(super) async fn load_session(
     app_handle: &tauri::AppHandle,
     model_path: &Path,
+    variant: Option<&'static str>,
     half: bool,
 ) -> Option<Session> {
     let (app_handle, model_path) = (app_handle.clone(), model_path.to_path_buf());
-    tokio::task::spawn_blocking(move || session(&app_handle, &model_path, half))
+    tokio::task::spawn_blocking(move || session(&app_handle, &model_path, variant, half))
         .await
         .ok()
         .flatten()
 }
 
-fn session(app_handle: &tauri::AppHandle, model_path: &Path, half: bool) -> Option<Session> {
+fn session(
+    app_handle: &tauri::AppHandle,
+    model_path: &Path,
+    variant: Option<&'static str>,
+    half: bool,
+) -> Option<Session> {
     if !enabled(app_handle) || !register(app_handle) {
         return None;
     }
@@ -709,16 +798,16 @@ fn session(app_handle: &tauri::AppHandle, model_path: &Path, half: bool) -> Opti
         return None;
     }
     let (root, plugin) = (cache_root(app_handle)?, plugin_path(app_handle)?);
-    let job = Compile::new(model_path, half, &root)?;
+    let job = Compile::new(model_path, variant, half, &root)?;
     let stage = if job.is_compiled(Stage::Tuned, plugin) {
         Stage::Tuned
     } else if job.is_compiled(Stage::First, plugin) {
         if job.spec.tuned.is_some() {
-            compile_in_background(app_handle, model_path, half);
+            compile_in_background(app_handle, model_path, variant, half);
         }
         Stage::First
-    } else if job.spec.tuned.is_some() {
-        compile_in_background(app_handle, model_path, half);
+    } else if job.spec.background {
+        compile_in_background(app_handle, model_path, variant, half);
         return None;
     } else {
         // A load waits for the compile, which takes up to a minute.
@@ -733,7 +822,7 @@ fn session(app_handle: &tauri::AppHandle, model_path: &Path, half: bool) -> Opti
         Ok(session) => {
             log::info!(
                 "Loaded {} on MIGraphX in {:.1?}",
-                model_path.display(),
+                job.name(),
                 start.elapsed()
             );
             mark_gpu_active();
@@ -752,7 +841,7 @@ fn session(app_handle: &tauri::AppHandle, model_path: &Path, half: bool) -> Opti
 }
 
 /// Compiles the downloaded models for MIGraphX in the background, so that the first denoise,
-/// upscale or shake reduction doesn't wait for it.
+/// upscale, shake reduction or normal map doesn't wait for it.
 pub fn prepare(app_handle: &tauri::AppHandle, delay: Duration) {
     let app_handle = app_handle.clone();
     compiles().failed.clear();
@@ -774,16 +863,23 @@ pub fn prepare(app_handle: &tauri::AppHandle, delay: Duration) {
             } else {
                 SHAKE_REDUCTION_FP32_FILENAME
             };
-            for filename in [DENOISE_FILENAME, UPSCALE_FILENAME, shake_reduction] {
+            let models = [
+                (DENOISE_FILENAME, None),
+                (UPSCALE_FILENAME, None),
+                (shake_reduction, None),
+                (NORMAL_FILENAME, Some(NORMAL_LANDSCAPE)),
+                (NORMAL_FILENAME, Some(NORMAL_PORTRAIT)),
+            ];
+            for (filename, variant) in models {
                 let model_path = models_dir.join(filename);
-                let Some(job) = Compile::new(&model_path, half, &root) else {
+                let Some(job) = Compile::new(&model_path, variant, half, &root) else {
                     continue;
                 };
                 if !model_path.is_file() {
                     continue;
                 }
-                if job.spec.tuned.is_some() {
-                    compile_in_background(&app_handle, &model_path, half);
+                if job.spec.background {
+                    compile_in_background(&app_handle, &model_path, variant, half);
                 } else if let Err(e) = compile(&app_handle, &job, Stage::First) {
                     let _ = app_handle.emit("migraphx-unavailable", e);
                 }
