@@ -33,15 +33,26 @@
 //! the result changes only by float rounding: at most 3.6e-7 on a denoise tile on the CPU, and not
 //! at all on WebGPU. Layers with groups, dilations, output padding, automatic padding or shared
 //! weights are left as they are.
+//!
+//! Model inputs that the app always feeds the same value (`CONSTANT_INPUTS`) are turned into
+//! constants as well, so ONNX Runtime can work out the shapes that depend on them when the model is
+//! loaded. With MoGe's `num_tokens` as an input, 293 small shape nodes ran on the CPU between the
+//! WebGPU kernels for every image; as a constant, and with the image size fixed for the session,
+//! all of MoGe runs on WebGPU.
 
+use crate::ai::processing::NORMAL_NUM_TOKENS;
 use anyhow::{Result, anyhow, bail, ensure};
 use std::collections::HashMap;
 use std::fs;
 use std::path::Path;
 
+const CONSTANT_INPUTS: [(&str, i64); 1] = [("num_tokens", NORMAL_NUM_TOKENS)];
+
 const MODEL_GRAPH: u32 = 7;
 const GRAPH_NODE: u32 = 1;
 const GRAPH_INITIALIZER: u32 = 5;
+const GRAPH_INPUT: u32 = 11;
+const VALUE_INFO_NAME: u32 = 1;
 const NODE_INPUT: u32 = 1;
 const NODE_OUTPUT: u32 = 2;
 const NODE_NAME: u32 = 3;
@@ -60,6 +71,7 @@ const TENSOR_DATA_TYPE: u32 = 2;
 const TENSOR_NAME: u32 = 8;
 const TENSOR_RAW_DATA: u32 = 9;
 const FLOAT: u64 = 1;
+const INT64: i64 = 7;
 
 #[derive(Clone, Copy)]
 enum Value<'a> {
@@ -526,17 +538,43 @@ fn conv_transpose_as_conv(
     ]))
 }
 
-fn rewrite(model: &[u8], depth_to_space: bool) -> Result<Option<(Vec<u8>, usize)>> {
+fn int64_scalar(name: &str, value: i64) -> Vec<u8> {
+    let mut tensor = Vec::new();
+    put_int(&mut tensor, TENSOR_DATA_TYPE, INT64);
+    put_bytes(&mut tensor, TENSOR_NAME, name.as_bytes());
+    put_bytes(&mut tensor, TENSOR_RAW_DATA, &value.to_le_bytes());
+    tensor
+}
+
+struct Rewritten {
+    model: Vec<u8>,
+    converted: usize,
+    constants: Vec<&'static str>,
+}
+
+fn rewrite(model: &[u8], depth_to_space: bool) -> Result<Option<Rewritten>> {
     let model_fields = fields(model)?;
     let graph_bytes = bytes_fields(&model_fields, MODEL_GRAPH)
         .next()
         .ok_or_else(|| anyhow!("model has no graph"))?;
     let graph = fields(graph_bytes)?;
 
+    let input_name = |field: &Field| match field.value {
+        Value::Bytes(input) if field.number == GRAPH_INPUT => {
+            fields(input).and_then(|input| string(&input, VALUE_INFO_NAME))
+        }
+        _ => Ok(String::new()),
+    };
+    let input_names = graph.iter().map(input_name).collect::<Result<Vec<_>>>()?;
+    let constants: Vec<_> = CONSTANT_INPUTS
+        .into_iter()
+        .filter(|(name, _)| input_names.iter().any(|input| input == name))
+        .collect();
+
     let parsed = bytes_fields(&graph, GRAPH_NODE)
         .map(Node::parse)
         .collect::<Result<Vec<_>>>()?;
-    if !parsed.iter().any(|node| node.op_type == "ConvTranspose") {
+    if constants.is_empty() && !parsed.iter().any(|node| node.op_type == "ConvTranspose") {
         return Ok(None);
     }
     let mut initializers = bytes_fields(&graph, GRAPH_INITIALIZER)
@@ -574,14 +612,14 @@ fn rewrite(model: &[u8], depth_to_space: bool) -> Result<Option<(Vec<u8>, usize)
         }
     }
 
-    if converted == 0 {
+    if converted == 0 && constants.is_empty() {
         return Ok(None);
     }
 
     let mut new_graph = Vec::with_capacity(graph_bytes.len());
     let mut nodes_written = false;
     let mut initializers_written = false;
-    for field in &graph {
+    for (field, input_name) in graph.iter().zip(&input_names) {
         match field.number {
             GRAPH_NODE if !nodes_written => {
                 nodes.iter().for_each(|node| node.encode(&mut new_graph));
@@ -594,8 +632,16 @@ fn rewrite(model: &[u8], depth_to_space: bool) -> Result<Option<(Vec<u8>, usize)
                 initializers_written = true;
             }
             GRAPH_NODE | GRAPH_INITIALIZER => {}
+            GRAPH_INPUT if constants.iter().any(|(name, _)| name == input_name) => {}
             _ => new_graph.extend_from_slice(field.raw),
         }
+    }
+    for &(name, value) in &constants {
+        put_bytes(
+            &mut new_graph,
+            GRAPH_INITIALIZER,
+            &int64_scalar(name, value),
+        );
     }
 
     let mut out = Vec::with_capacity(model.len());
@@ -606,26 +652,43 @@ fn rewrite(model: &[u8], depth_to_space: bool) -> Result<Option<(Vec<u8>, usize)
             out.extend_from_slice(field.raw);
         }
     }
-    Ok(Some((out, converted)))
+    Ok(Some(Rewritten {
+        model: out,
+        converted,
+        constants: constants.into_iter().map(|(name, _)| name).collect(),
+    }))
+}
+
+/// Whether models are rewritten for sessions on the GPU (WebGPU on Linux) or on the CPU (x86-64).
+pub fn rewrites_models(use_gpu: bool) -> bool {
+    (use_gpu && cfg!(target_os = "linux")) || (!use_gpu && cfg!(target_arch = "x86_64"))
 }
 
 pub fn optimized_model(model_path: &Path, use_gpu: bool) -> Option<Vec<u8>> {
-    let depth_to_space = match use_gpu {
-        false if cfg!(target_arch = "x86_64") => false,
-        true if cfg!(target_os = "linux") => true,
-        _ => return None,
-    };
+    if !rewrites_models(use_gpu) {
+        return None;
+    }
+    let depth_to_space = use_gpu;
     match fs::read(model_path)
         .map_err(anyhow::Error::from)
         .and_then(|model| rewrite(&model, depth_to_space))
     {
-        Ok(Some((model, converted))) => {
-            log::info!(
-                "Rewrote {} ConvTranspose layers of {} as Conv",
-                converted,
-                model_path.display()
-            );
-            Some(model)
+        Ok(Some(rewritten)) => {
+            if rewritten.converted > 0 {
+                log::info!(
+                    "Rewrote {} ConvTranspose layers of {} as Conv",
+                    rewritten.converted,
+                    model_path.display()
+                );
+            }
+            if !rewritten.constants.is_empty() {
+                log::info!(
+                    "Made {} of {} constant",
+                    rewritten.constants.join(", "),
+                    model_path.display()
+                );
+            }
+            Some(rewritten.model)
         }
         Ok(None) => None,
         Err(e) => {

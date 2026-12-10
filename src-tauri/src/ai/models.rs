@@ -1,4 +1,6 @@
-use crate::ai::processing::{CachedDepthMap, Esam3Features, ImageEmbeddings};
+use crate::ai::processing::{
+    CachedDepthMap, Esam3Features, ImageEmbeddings, fixed_image_size, normal_input_size,
+};
 use crate::effects::maps::EffectMapKind;
 use crate::masks::face::FaceAnalysis;
 use anyhow::Result;
@@ -1440,18 +1442,40 @@ pub async fn get_or_init_lama_model(
 async fn normal_model_stream(
     app_handle: &tauri::AppHandle,
     ai_init_lock: &TokioMutex<()>,
+    image_size: Option<(u32, u32)>,
 ) -> Result<Session> {
     let models_dir = get_models_dir(app_handle)?;
     {
         let _guard = ai_init_lock.lock().await;
         download_and_verify_model(app_handle, &models_dir, &NORMAL_ASSET).await?;
     }
-    build_session(
+    let fixed_dims = match normal_session_size(app_handle, image_size) {
+        Some((width, height)) => vec![
+            ("batch_size", 1),
+            ("height", i64::from(height)),
+            ("width", i64::from(width)),
+        ],
+        None => Vec::new(),
+    };
+    build_session_with_dims(
         &models_dir.join(NORMAL_FILENAME),
         SessionKind::Persistent,
         normals_on_gpu(app_handle),
         None,
+        &fixed_dims,
     )
+}
+
+/// The image size a normal map session is made for. Where the model is rewritten (onnx_rewrite), a
+/// fixed size lets ONNX Runtime work out MoGe's tensor shapes when it loads the model, instead of on
+/// the CPU between the GPU's layers.
+fn normal_session_size(
+    app_handle: &tauri::AppHandle,
+    image_size: Option<(u32, u32)>,
+) -> Option<(u32, u32)> {
+    image_size
+        .map(normal_input_size)
+        .filter(|_| crate::ai::onnx_rewrite::rewrites_models(normals_on_gpu(app_handle)))
 }
 
 pub fn normals_on_gpu(app_handle: &tauri::AppHandle) -> bool {
@@ -1463,12 +1487,17 @@ pub async fn effect_map_session(
     ai_state_mutex: &Mutex<Option<AiState>>,
     ai_init_lock: &TokioMutex<()>,
     kind: EffectMapKind,
+    image_size: Option<(u32, u32)>,
 ) -> Result<Session> {
+    let normal_size = normal_session_size(app_handle, image_size);
+    let fits = |session: &Session| {
+        kind != EffectMapKind::Normal || fixed_image_size(session) == normal_size
+    };
     let parked = {
         let mut parked = PARKED_SESSIONS.lock().unwrap();
         parked
             .iter()
-            .position(|(parked, ..)| *parked == kind)
+            .position(|(parked, session, _)| *parked == kind && fits(session))
             .map(|index| parked.swap_remove(index).1)
     };
     if let Some(session) = parked {
@@ -1480,7 +1509,7 @@ pub async fn effect_map_session(
                 .await?
                 .depth_anything_stream()
         }
-        EffectMapKind::Normal => normal_model_stream(app_handle, ai_init_lock).await,
+        EffectMapKind::Normal => normal_model_stream(app_handle, ai_init_lock, image_size).await,
     }
 }
 

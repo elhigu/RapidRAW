@@ -973,6 +973,7 @@ fn compute(app: &AppHandle, block: &Block, job: &JobContext) -> Result<(), Strin
             &state.ai_state,
             &state.ai_init_lock,
             block.kind,
+            None,
         ))
         .map_err(|e| e.to_string())?,
     );
