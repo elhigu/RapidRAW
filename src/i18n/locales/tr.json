@@ -2715,7 +2715,7 @@
           "gpuAcceleration": "GPU Hızlandırma",
           "gpuAccelerationDesc": "Gürültü gidermeyi, maskeleri, derinlik haritalarını ve etiketlemeyi grafik kartında çalıştırır. Yapay zekâ özellikleri çöküyor veya yanlış görünüyorsa kapatın.",
           "halfPrecision": "Yarım Hassasiyet",
-          "halfPrecisionDesc": "Yapay zekâ gürültü gidermeyi grafik kartında 16 bit hassasiyetle çalıştırır. Daha hızlıdır, ancak sonuç çok az farklı olabilir.",
+          "halfPrecisionDesc": "Yapay zekâ gürültü gidermeyi ve sarsıntı azaltmayı grafik kartında 16 bit hassasiyetle çalıştırır. Daha hızlıdır, ancak sonuç çok az farklı olabilir.",
           "migraphx": "AMD MIGraphX",
           "migraphxDesc": "Yapay zekâ gürültü gidermeyi ve RapidRes'i AMD'nin ROCm MIGraphX'i üzerinden çalıştırır; bu, desteklenen Radeon grafik kartlarında çok daha hızlıdır. Açıldığında modeller arka planda grafik kartınız için hazırlanır; bu, ilk seferde yaklaşık bir dakika sürer.",
           "migraphxNoAccess": "/dev/kfd erişimi gerekir. Kullanıcınızı render grubuna ekleyin ve yeniden oturum açın.",
