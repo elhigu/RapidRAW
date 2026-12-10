@@ -967,9 +967,15 @@ pub async fn generate_effect_map(
         }
         EffectMapKind::Normal => {
             let session = Mutex::new(
-                effect_map_session(app_handle, &state.ai_state, &state.ai_init_lock, kind)
-                    .await
-                    .map_err(|e| e.to_string())?,
+                effect_map_session(
+                    app_handle,
+                    &state.ai_state,
+                    &state.ai_init_lock,
+                    kind,
+                    Some(source_image.dimensions()),
+                )
+                .await
+                .map_err(|e| e.to_string())?,
             );
             let normals = crate::ai::processing::run_normal_model(source_image, &session)
                 .map_err(|e| e.to_string())?;
