@@ -1,0 +1,8 @@
+# id	file	sha256	source	camera	notes	crop_x	crop_y
+dsc05140	DSC05140.ARW	af90603487f57f5ba1c1699450739e0cd4d36aa76a6371755b1dc4fce88c8d00	local	Sony ILCE-6700	ISO 10000, dark concert light	0.68	0.45
+dsc05163	DSC05163.ARW	b1dbc119671d2b5e8dadaf77380f12896507a3d858bdd96f7a40f78366ef963d	local	Sony ILCE-6700	ISO 40000, backlit	0.53	0.6
+ducks	ducks.dng	090e01f9a7a860b2f2f0ead770b8a9ba3b17ea98dc1997835c6bda2fc0a2ae54	https://raw.pixls.us/getfile.php/7023/nice/Canon - EOS 7D Mark II - 16bit (3:2).dng	Canon EOS 7D Mark II	DNG, ISO 4000	0.58	0.37
+town	town.raf	af853b753bb91d40a0881978229f872cdafd8860794885366e9313b605221461	https://raw.pixls.us/getfile.php/7750/nice/Fujifilm - X-M5 - 14bit compressed (16:9).RAF	Fujifilm X-M5	X-Trans, ISO 640	0.74	0.66
+plants	plants.dng	6b921558944db5fdb4f1c63dc64919b6666ef700857a187e18500099c6e7c6c6	https://raw.pixls.us/getfile.php/6168/nice/Google - Pixel 7 Pro - 16bit (4:3).dng	Google Pixel 7 Pro	phone DNG, ISO 142	0.5	0.4
+sunset	sunset.cr2	8106f288e22ca0510b2ebe36e58833afbf847db92e9e1ec6f651605bac0beb24	https://raw.pixls.us/getfile.php/3920/nice/Canon - EOS Rebel T3 - RAW (3:2).CR2	Canon EOS Rebel T3	CR2, ISO 800, deep shadows	0.27	0.57
+toy	toy.nef	75249c11a3a845367c7a322a1c4e7076f33c785ec2518fc6594c34c185b41161	https://raw.pixls.us/getfile.php/5812/nice/Nikon - Z 30 - 12bit 12bit compressed (Lossless) (3:2).NEF	Nikon Z 30	NEF, ISO 1800	0.5	0.63

@@ -1,0 +1,9 @@
+FROM docker.io/library/ubuntu:24.04
+RUN apt-get update \
+    && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+       ca-certificates mesa-vulkan-drivers vulkan-tools xvfb xauth \
+    && rm -rf /var/lib/apt/lists/*
+COPY rapidraw.deb /tmp/rapidraw.deb
+RUN apt-get update \
+    && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends /tmp/rapidraw.deb \
+    && rm -rf /var/lib/apt/lists/* /tmp/rapidraw.deb
