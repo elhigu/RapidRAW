@@ -662,6 +662,29 @@ fn gpu_failed(model_path: &Path) -> bool {
 }
 
 impl ModelSession {
+    pub fn session(&self) -> &Session {
+        &self.session
+    }
+
+    pub fn on_cpu(&self) -> Result<Option<Self>> {
+        self.cpu_fallback
+            .as_ref()
+            .map(|fallback| {
+                Ok(Self {
+                    session: create_session(
+                        &fallback.model_path,
+                        fallback.kind,
+                        None,
+                        fallback.patch,
+                        &fallback.fixed_dims,
+                    )?,
+                    cpu_fallback: None,
+                    generation: self.generation,
+                })
+            })
+            .transpose()
+    }
+
     pub fn run<T>(&mut self, infer: impl Fn(&mut Session) -> Result<T>) -> Result<T> {
         if let Some(fallback) = &self.cpu_fallback {
             if !gpu_failed(&fallback.model_path) {
@@ -1753,8 +1776,13 @@ async fn lama_session(
         return Ok(session);
     }
     let models_dir = get_models_dir(app_handle)?;
-    let gpu = inpainting_gpu().filter(|_| gpu_acceleration_enabled(app_handle));
-    let (asset, kind) = if gpu.is_some() {
+    let gpu_enabled = gpu_acceleration_enabled(app_handle);
+    let webgpu = cfg!(target_os = "linux")
+        && gpu_enabled
+        && gpu_provider_available()
+        && !gpu_failed(&models_dir.join(LAMA_FP32_FILENAME));
+    let gpu = inpainting_gpu().filter(|_| gpu_enabled);
+    let (asset, kind) = if webgpu || gpu.is_some() {
         (&LAMA_FP32_ASSET, SessionKind::Persistent)
     } else {
         (&LAMA_ASSET, SessionKind::OneShot)
@@ -1763,7 +1791,37 @@ async fn lama_session(
         let _guard = ai_init_lock.lock().await;
         download_and_verify_model(app_handle, &models_dir, asset).await?;
     }
-    build_session_with_dims(&models_dir.join(asset.filename), kind, gpu, None, &[])
+    let model_path = models_dir.join(asset.filename);
+    if webgpu {
+        let size = crate::ai::lama::LAMA_GPU_SIZE as i64;
+        let fixed_dims = [("batch", 1), ("height", size), ("width", size)];
+        match create_session(
+            &model_path,
+            kind,
+            Some(GpuProvider::Default),
+            None,
+            &fixed_dims,
+        ) {
+            Ok(session) => {
+                return Ok(ModelSession {
+                    session,
+                    cpu_fallback: Some(CpuFallback {
+                        model_path,
+                        kind: SessionKind::OneShot,
+                        patch: None,
+                        fixed_dims: Vec::new(),
+                    }),
+                    generation: SESSION_GENERATION.load(Ordering::Relaxed),
+                });
+            }
+            Err(e) => log::warn!(
+                "GPU acceleration unavailable for {}, falling back to CPU: {}",
+                model_path.display(),
+                e
+            ),
+        }
+    }
+    build_session_with_dims(&model_path, kind, gpu, None, &[])
 }
 
 async fn normal_model_stream(
