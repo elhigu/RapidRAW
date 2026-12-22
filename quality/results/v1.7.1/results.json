@@ -1,0 +1,1491 @@
+{
+  "label": "v1.7.1",
+  "meta": {
+    "app_version": "1.7.1",
+    "container_base": "sha256:1e0a86e57d247923571b75e0aaf48a1449cf8c543d51fb3e07a4a7d7bfa79316",
+    "date": "2026-12-22T14:28:17Z",
+    "features": "aiDenoiseEnabled,aiUpscaleEnabled",
+    "host_cpu": "AMD Ryzen AI 9 HX 375 w/ Radeon 890M",
+    "host_kernel": "7.3.0",
+    "kind": "release",
+    "label": "v1.7.1",
+    "mesa": "25.2.8-0ubuntu0.24.04.5",
+    "package": "03_RapidRAW_v1.7.1_ubuntu-24.04_amd64.deb",
+    "package_sha256": "6a8684d73bbad4750c1253d2c0599478f10bf8e3c74697e4f268e6a2261151e2",
+    "power_profile": "power-saver",
+    "suite_commit": "256ac1fc",
+    "tag": "v1.7.1"
+  },
+  "baseline": "v1.7.0",
+  "runs": [
+    {
+      "provider": "cpu",
+      "case": "develop",
+      "image": "dsc05140",
+      "status": "ok",
+      "error": null,
+      "seconds": 3.5,
+      "load_before": 4.39,
+      "load_after": 4.39,
+      "output": "DSC05140.tiff",
+      "bytes": 153365638,
+      "width": 6192,
+      "height": 4128,
+      "adapter": "AMD Radeon 890M Graphics (RADV GFX1150) (Vulkan, IntegratedGpu, driver: radv Mesa 25.2.8-0ubuntu0.24.04.5)",
+      "raw_decoding": "cpu",
+      "ai": null,
+      "models": [],
+      "note": null,
+      "vs_cpu": null,
+      "vs_baseline": {
+        "Ok": {
+          "identical": false,
+          "psnr": 32.74003136685845,
+          "ssimulacra2": 55.66082473232299,
+          "delta_e_mean": 0.8677395603679094,
+          "delta_e_p99": 5.559999942779541,
+          "delta_e_max": 98.65105438232422,
+          "black_blocks": 0.0
+        }
+      },
+      "vs_develop": null,
+      "new_black_blocks": null,
+      "crop": "img/cpu-develop-dsc05140.jpg",
+      "thumbnail": null,
+      "heatmap_vs_cpu": null,
+      "heatmap_vs_baseline": "img/cpu-develop-dsc05140-vs-baseline.jpg"
+    },
+    {
+      "provider": "cpu",
+      "case": "develop",
+      "image": "dsc05163",
+      "status": "ok",
+      "error": null,
+      "seconds": 3.3,
+      "load_before": 4.39,
+      "load_after": 5.56,
+      "output": "DSC05163.tiff",
+      "bytes": 153365638,
+      "width": 6192,
+      "height": 4128,
+      "adapter": "AMD Radeon 890M Graphics (RADV GFX1150) (Vulkan, IntegratedGpu, driver: radv Mesa 25.2.8-0ubuntu0.24.04.5)",
+      "raw_decoding": "cpu",
+      "ai": null,
+      "models": [],
+      "note": null,
+      "vs_cpu": null,
+      "vs_baseline": {
+        "Ok": {
+          "identical": false,
+          "psnr": 38.00749367092698,
+          "ssimulacra2": 68.77671672982942,
+          "delta_e_mean": 1.0217197456025202,
+          "delta_e_p99": 3.25,
+          "delta_e_max": 14.323040962219238,
+          "black_blocks": 0.0
+        }
+      },
+      "vs_develop": null,
+      "new_black_blocks": null,
+      "crop": "img/cpu-develop-dsc05163.jpg",
+      "thumbnail": null,
+      "heatmap_vs_cpu": null,
+      "heatmap_vs_baseline": "img/cpu-develop-dsc05163-vs-baseline.jpg"
+    },
+    {
+      "provider": "cpu",
+      "case": "develop",
+      "image": "ducks",
+      "status": "ok",
+      "error": null,
+      "seconds": 3.0,
+      "load_before": 5.56,
+      "load_after": 6.07,
+      "output": "ducks.tiff",
+      "bytes": 119773038,
+      "width": 5472,
+      "height": 3648,
+      "adapter": "AMD Radeon 890M Graphics (RADV GFX1150) (Vulkan, IntegratedGpu, driver: radv Mesa 25.2.8-0ubuntu0.24.04.5)",
+      "raw_decoding": "cpu",
+      "ai": null,
+      "models": [],
+      "note": null,
+      "vs_cpu": null,
+      "vs_baseline": {
+        "Ok": {
+          "identical": false,
+          "psnr": 59.194367140894954,
+          "ssimulacra2": 93.4002234909337,
+          "delta_e_mean": 0.2761007842987601,
+          "delta_e_p99": 0.699999988079071,
+          "delta_e_max": 4.870077133178711,
+          "black_blocks": 0.0
+        }
+      },
+      "vs_develop": null,
+      "new_black_blocks": null,
+      "crop": "img/cpu-develop-ducks.jpg",
+      "thumbnail": null,
+      "heatmap_vs_cpu": null,
+      "heatmap_vs_baseline": "img/cpu-develop-ducks-vs-baseline.jpg"
+    },
+    {
+      "provider": "cpu",
+      "case": "develop",
+      "image": "town",
+      "status": "ok",
+      "error": null,
+      "seconds": 3.2,
+      "load_before": 6.07,
+      "load_after": 6.07,
+      "output": "town.tiff",
+      "bytes": 99681998,
+      "width": 4992,
+      "height": 3328,
+      "adapter": "AMD Radeon 890M Graphics (RADV GFX1150) (Vulkan, IntegratedGpu, driver: radv Mesa 25.2.8-0ubuntu0.24.04.5)",
+      "raw_decoding": "cpu",
+      "ai": null,
+      "models": [],
+      "note": null,
+      "vs_cpu": null,
+      "vs_baseline": {
+        "Ok": {
+          "identical": false,
+          "psnr": 58.613513024474926,
+          "ssimulacra2": 89.80976392492815,
+          "delta_e_mean": 0.07892697480836584,
+          "delta_e_p99": 0.3499999940395355,
+          "delta_e_max": 12.978570938110352,
+          "black_blocks": 0.0
+        }
+      },
+      "vs_develop": null,
+      "new_black_blocks": null,
+      "crop": "img/cpu-develop-town.jpg",
+      "thumbnail": null,
+      "heatmap_vs_cpu": null,
+      "heatmap_vs_baseline": "img/cpu-develop-town-vs-baseline.jpg"
+    },
+    {
+      "provider": "cpu",
+      "case": "develop",
+      "image": "plants",
+      "status": "ok",
+      "error": null,
+      "seconds": 2.3,
+      "load_before": 6.07,
+      "load_after": 6.79,
+      "output": "plants.tiff",
+      "bytes": 67455462,
+      "width": 3866,
+      "height": 2908,
+      "adapter": "AMD Radeon 890M Graphics (RADV GFX1150) (Vulkan, IntegratedGpu, driver: radv Mesa 25.2.8-0ubuntu0.24.04.5)",
+      "raw_decoding": "cpu",
+      "ai": null,
+      "models": [],
+      "note": null,
+      "vs_cpu": null,
+      "vs_baseline": {
+        "Ok": {
+          "identical": false,
+          "psnr": 69.68193578787789,
+          "ssimulacra2": 94.61446146409884,
+          "delta_e_mean": 0.059211231063994334,
+          "delta_e_p99": 0.14999999105930328,
+          "delta_e_max": 2.023719549179077,
+          "black_blocks": 0.0
+        }
+      },
+      "vs_develop": null,
+      "new_black_blocks": null,
+      "crop": "img/cpu-develop-plants.jpg",
+      "thumbnail": null,
+      "heatmap_vs_cpu": null,
+      "heatmap_vs_baseline": "img/cpu-develop-plants-vs-baseline.jpg"
+    },
+    {
+      "provider": "cpu",
+      "case": "develop",
+      "image": "sunset",
+      "status": "ok",
+      "error": null,
+      "seconds": 2.5,
+      "load_before": 6.79,
+      "load_after": 6.79,
+      "output": "sunset.tiff",
+      "bytes": 73001470,
+      "width": 4272,
+      "height": 2848,
+      "adapter": "AMD Radeon 890M Graphics (RADV GFX1150) (Vulkan, IntegratedGpu, driver: radv Mesa 25.2.8-0ubuntu0.24.04.5)",
+      "raw_decoding": "cpu",
+      "ai": null,
+      "models": [],
+      "note": null,
+      "vs_cpu": null,
+      "vs_baseline": {
+        "Ok": {
+          "identical": false,
+          "psnr": 61.64287536169937,
+          "ssimulacra2": 92.95886760795005,
+          "delta_e_mean": 0.09750513883456727,
+          "delta_e_p99": 0.38999998569488525,
+          "delta_e_max": 4.2048187255859375,
+          "black_blocks": 0.0
+        }
+      },
+      "vs_develop": null,
+      "new_black_blocks": null,
+      "crop": "img/cpu-develop-sunset.jpg",
+      "thumbnail": null,
+      "heatmap_vs_cpu": null,
+      "heatmap_vs_baseline": "img/cpu-develop-sunset-vs-baseline.jpg"
+    },
+    {
+      "provider": "cpu",
+      "case": "develop",
+      "image": "toy",
+      "status": "ok",
+      "error": null,
+      "seconds": 3.2,
+      "load_before": 6.79,
+      "load_after": 6.48,
+      "output": "toy.tiff",
+      "bytes": 124012446,
+      "width": 3712,
+      "height": 5568,
+      "adapter": "AMD Radeon 890M Graphics (RADV GFX1150) (Vulkan, IntegratedGpu, driver: radv Mesa 25.2.8-0ubuntu0.24.04.5)",
+      "raw_decoding": "cpu",
+      "ai": null,
+      "models": [],
+      "note": null,
+      "vs_cpu": null,
+      "vs_baseline": {
+        "Ok": {
+          "identical": false,
+          "psnr": 45.101466781240525,
+          "ssimulacra2": 83.58712226341245,
+          "delta_e_mean": 0.23386927649633077,
+          "delta_e_p99": 2.569999933242798,
+          "delta_e_max": 19.87312126159668,
+          "black_blocks": 0.0
+        }
+      },
+      "vs_develop": null,
+      "new_black_blocks": null,
+      "crop": "img/cpu-develop-toy.jpg",
+      "thumbnail": null,
+      "heatmap_vs_cpu": null,
+      "heatmap_vs_baseline": "img/cpu-develop-toy-vs-baseline.jpg"
+    },
+    {
+      "provider": "gpu",
+      "case": "develop",
+      "image": "dsc05140",
+      "status": "ok",
+      "error": null,
+      "seconds": 2.9,
+      "load_before": 6.48,
+      "load_after": 6.2,
+      "output": "DSC05140.tiff",
+      "bytes": 153365638,
+      "width": 6192,
+      "height": 4128,
+      "adapter": "AMD Radeon 890M Graphics (RADV GFX1150) (Vulkan, IntegratedGpu, driver: radv Mesa 25.2.8-0ubuntu0.24.04.5)",
+      "raw_decoding": "gpu",
+      "ai": null,
+      "models": [],
+      "note": null,
+      "vs_cpu": {
+        "Ok": {
+          "identical": false,
+          "psnr": 103.92723750038179,
+          "ssimulacra2": null,
+          "delta_e_mean": 0.00007226816851950866,
+          "delta_e_p99": 0.009999999776482582,
+          "delta_e_max": 0.19498427212238312,
+          "black_blocks": 0.0
+        }
+      },
+      "vs_baseline": {
+        "Ok": {
+          "identical": false,
+          "psnr": 32.74000145162133,
+          "ssimulacra2": 55.650372701311845,
+          "delta_e_mean": 0.8677388545535147,
+          "delta_e_p99": 5.559999942779541,
+          "delta_e_max": 98.65105438232422,
+          "black_blocks": 0.0
+        }
+      },
+      "vs_develop": null,
+      "new_black_blocks": null,
+      "crop": "img/gpu-develop-dsc05140.jpg",
+      "thumbnail": "img/thumb-dsc05140.jpg",
+      "heatmap_vs_cpu": null,
+      "heatmap_vs_baseline": "img/gpu-develop-dsc05140-vs-baseline.jpg"
+    },
+    {
+      "provider": "gpu",
+      "case": "develop",
+      "image": "dsc05163",
+      "status": "ok",
+      "error": null,
+      "seconds": 3.0,
+      "load_before": 6.2,
+      "load_after": 6.2,
+      "output": "DSC05163.tiff",
+      "bytes": 153365638,
+      "width": 6192,
+      "height": 4128,
+      "adapter": "AMD Radeon 890M Graphics (RADV GFX1150) (Vulkan, IntegratedGpu, driver: radv Mesa 25.2.8-0ubuntu0.24.04.5)",
+      "raw_decoding": "gpu",
+      "ai": null,
+      "models": [],
+      "note": null,
+      "vs_cpu": {
+        "Ok": {
+          "identical": false,
+          "psnr": 99.23380810961773,
+          "ssimulacra2": 94.82628952520871,
+          "delta_e_mean": 0.000011779629230531153,
+          "delta_e_p99": 0.009999999776482582,
+          "delta_e_max": 3.939340114593506,
+          "black_blocks": 0.0
+        }
+      },
+      "vs_baseline": {
+        "Ok": {
+          "identical": false,
+          "psnr": 38.00749693812794,
+          "ssimulacra2": 68.77798039756449,
+          "delta_e_mean": 1.0217192939780968,
+          "delta_e_p99": 3.25,
+          "delta_e_max": 14.323040962219238,
+          "black_blocks": 0.0
+        }
+      },
+      "vs_develop": null,
+      "new_black_blocks": null,
+      "crop": "img/gpu-develop-dsc05163.jpg",
+      "thumbnail": "img/thumb-dsc05163.jpg",
+      "heatmap_vs_cpu": "img/gpu-develop-dsc05163-vs-cpu.jpg",
+      "heatmap_vs_baseline": "img/gpu-develop-dsc05163-vs-baseline.jpg"
+    },
+    {
+      "provider": "gpu",
+      "case": "develop",
+      "image": "ducks",
+      "status": "ok",
+      "error": null,
+      "seconds": 2.8,
+      "load_before": 6.2,
+      "load_after": 5.95,
+      "output": "ducks.tiff",
+      "bytes": 119773038,
+      "width": 5472,
+      "height": 3648,
+      "adapter": "AMD Radeon 890M Graphics (RADV GFX1150) (Vulkan, IntegratedGpu, driver: radv Mesa 25.2.8-0ubuntu0.24.04.5)",
+      "raw_decoding": "gpu",
+      "ai": null,
+      "models": [],
+      "note": null,
+      "vs_cpu": {
+        "Ok": {
+          "identical": false,
+          "psnr": 107.25731218274179,
+          "ssimulacra2": 96.66940366038433,
+          "delta_e_mean": 0.00001939678634203515,
+          "delta_e_p99": 0.009999999776482582,
+          "delta_e_max": 1.096062421798706,
+          "black_blocks": 0.0
+        }
+      },
+      "vs_baseline": {
+        "Ok": {
+          "identical": false,
+          "psnr": 59.1944566824546,
+          "ssimulacra2": 93.40430223481152,
+          "delta_e_mean": 0.27609838640726825,
+          "delta_e_p99": 0.699999988079071,
+          "delta_e_max": 4.870077133178711,
+          "black_blocks": 0.0
+        }
+      },
+      "vs_develop": null,
+      "new_black_blocks": null,
+      "crop": "img/gpu-develop-ducks.jpg",
+      "thumbnail": "img/thumb-ducks.jpg",
+      "heatmap_vs_cpu": "img/gpu-develop-ducks-vs-cpu.jpg",
+      "heatmap_vs_baseline": "img/gpu-develop-ducks-vs-baseline.jpg"
+    },
+    {
+      "provider": "gpu",
+      "case": "develop",
+      "image": "town",
+      "status": "ok",
+      "error": null,
+      "seconds": 3.1,
+      "load_before": 5.95,
+      "load_after": 5.71,
+      "output": "town.tiff",
+      "bytes": 99681998,
+      "width": 4992,
+      "height": 3328,
+      "adapter": "AMD Radeon 890M Graphics (RADV GFX1150) (Vulkan, IntegratedGpu, driver: radv Mesa 25.2.8-0ubuntu0.24.04.5)",
+      "raw_decoding": "gpu",
+      "ai": null,
+      "models": [],
+      "note": null,
+      "vs_cpu": {
+        "Ok": {
+          "identical": false,
+          "psnr": 73.64713312060407,
+          "ssimulacra2": 92.16086059685006,
+          "delta_e_mean": 0.0029960684930715794,
+          "delta_e_p99": 0.05999999865889549,
+          "delta_e_max": 11.35399341583252,
+          "black_blocks": 0.0
+        }
+      },
+      "vs_baseline": {
+        "Ok": {
+          "identical": false,
+          "psnr": 58.74861601661934,
+          "ssimulacra2": 89.96317379100992,
+          "delta_e_mean": 0.07843967061138092,
+          "delta_e_p99": 0.3400000035762787,
+          "delta_e_max": 12.978570938110352,
+          "black_blocks": 0.0
+        }
+      },
+      "vs_develop": null,
+      "new_black_blocks": null,
+      "crop": "img/gpu-develop-town.jpg",
+      "thumbnail": "img/thumb-town.jpg",
+      "heatmap_vs_cpu": "img/gpu-develop-town-vs-cpu.jpg",
+      "heatmap_vs_baseline": "img/gpu-develop-town-vs-baseline.jpg"
+    },
+    {
+      "provider": "gpu",
+      "case": "develop",
+      "image": "plants",
+      "status": "ok",
+      "error": null,
+      "seconds": 2.7,
+      "load_before": 5.71,
+      "load_after": 5.71,
+      "output": "plants.tiff",
+      "bytes": 67455462,
+      "width": 3866,
+      "height": 2908,
+      "adapter": "AMD Radeon 890M Graphics (RADV GFX1150) (Vulkan, IntegratedGpu, driver: radv Mesa 25.2.8-0ubuntu0.24.04.5)",
+      "raw_decoding": "gpu",
+      "ai": null,
+      "models": [],
+      "note": null,
+      "vs_cpu": {
+        "Ok": {
+          "identical": false,
+          "psnr": 110.67722296281681,
+          "ssimulacra2": null,
+          "delta_e_mean": 0.000018545853867703647,
+          "delta_e_p99": 0.009999999776482582,
+          "delta_e_max": 0.20489174127578735,
+          "black_blocks": 0.0
+        }
+      },
+      "vs_baseline": {
+        "Ok": {
+          "identical": false,
+          "psnr": 69.68185957832583,
+          "ssimulacra2": 94.60184485754029,
+          "delta_e_mean": 0.059212031652869375,
+          "delta_e_p99": 0.14999999105930328,
+          "delta_e_max": 2.023719549179077,
+          "black_blocks": 0.0
+        }
+      },
+      "vs_develop": null,
+      "new_black_blocks": null,
+      "crop": "img/gpu-develop-plants.jpg",
+      "thumbnail": "img/thumb-plants.jpg",
+      "heatmap_vs_cpu": null,
+      "heatmap_vs_baseline": "img/gpu-develop-plants-vs-baseline.jpg"
+    },
+    {
+      "provider": "gpu",
+      "case": "develop",
+      "image": "sunset",
+      "status": "ok",
+      "error": null,
+      "seconds": 2.5,
+      "load_before": 5.71,
+      "load_after": 5.65,
+      "output": "sunset.tiff",
+      "bytes": 73001470,
+      "width": 4272,
+      "height": 2848,
+      "adapter": "AMD Radeon 890M Graphics (RADV GFX1150) (Vulkan, IntegratedGpu, driver: radv Mesa 25.2.8-0ubuntu0.24.04.5)",
+      "raw_decoding": "gpu",
+      "ai": null,
+      "models": [],
+      "note": null,
+      "vs_cpu": {
+        "Ok": {
+          "identical": false,
+          "psnr": 109.45762064760015,
+          "ssimulacra2": null,
+          "delta_e_mean": 0.00001947905825634016,
+          "delta_e_p99": 0.009999999776482582,
+          "delta_e_max": 0.4744841158390045,
+          "black_blocks": 0.0
+        }
+      },
+      "vs_baseline": {
+        "Ok": {
+          "identical": false,
+          "psnr": 61.642898144525795,
+          "ssimulacra2": 92.93333886364807,
+          "delta_e_mean": 0.09750498056454662,
+          "delta_e_p99": 0.38999998569488525,
+          "delta_e_max": 4.2048187255859375,
+          "black_blocks": 0.0
+        }
+      },
+      "vs_develop": null,
+      "new_black_blocks": null,
+      "crop": "img/gpu-develop-sunset.jpg",
+      "thumbnail": "img/thumb-sunset.jpg",
+      "heatmap_vs_cpu": null,
+      "heatmap_vs_baseline": "img/gpu-develop-sunset-vs-baseline.jpg"
+    },
+    {
+      "provider": "gpu",
+      "case": "develop",
+      "image": "toy",
+      "status": "ok",
+      "error": null,
+      "seconds": 2.8,
+      "load_before": 5.65,
+      "load_after": 5.44,
+      "output": "toy.tiff",
+      "bytes": 124012446,
+      "width": 3712,
+      "height": 5568,
+      "adapter": "AMD Radeon 890M Graphics (RADV GFX1150) (Vulkan, IntegratedGpu, driver: radv Mesa 25.2.8-0ubuntu0.24.04.5)",
+      "raw_decoding": "gpu",
+      "ai": null,
+      "models": [],
+      "note": null,
+      "vs_cpu": {
+        "Ok": {
+          "identical": false,
+          "psnr": 113.97468629635242,
+          "ssimulacra2": null,
+          "delta_e_mean": 8.864336186884077e-6,
+          "delta_e_p99": 0.009999999776482582,
+          "delta_e_max": 0.10634948313236237,
+          "black_blocks": 0.0
+        }
+      },
+      "vs_baseline": {
+        "Ok": {
+          "identical": false,
+          "psnr": 45.101467631567644,
+          "ssimulacra2": 83.58550194274963,
+          "delta_e_mean": 0.23386891640108676,
+          "delta_e_p99": 2.569999933242798,
+          "delta_e_max": 19.87312126159668,
+          "black_blocks": 0.0
+        }
+      },
+      "vs_develop": null,
+      "new_black_blocks": null,
+      "crop": "img/gpu-develop-toy.jpg",
+      "thumbnail": "img/thumb-toy.jpg",
+      "heatmap_vs_cpu": null,
+      "heatmap_vs_baseline": "img/gpu-develop-toy-vs-baseline.jpg"
+    },
+    {
+      "provider": "gpu",
+      "case": "jpeg75",
+      "image": "ducks",
+      "status": "ok",
+      "error": null,
+      "seconds": 2.5,
+      "load_before": 5.44,
+      "load_after": 5.44,
+      "output": "ducks.jpg",
+      "bytes": 3048091,
+      "width": 5472,
+      "height": 3648,
+      "adapter": "AMD Radeon 890M Graphics (RADV GFX1150) (Vulkan, IntegratedGpu, driver: radv Mesa 25.2.8-0ubuntu0.24.04.5)",
+      "raw_decoding": "gpu",
+      "ai": null,
+      "models": [],
+      "note": null,
+      "vs_cpu": null,
+      "vs_baseline": {
+        "Ok": {
+          "identical": false,
+          "psnr": 45.05261700321283,
+          "ssimulacra2": 79.05731070035716,
+          "delta_e_mean": 0.5717294311677811,
+          "delta_e_p99": 3.1399998664855957,
+          "delta_e_max": 10.185783386230469,
+          "black_blocks": 0.0
+        }
+      },
+      "vs_develop": {
+        "Ok": {
+          "identical": false,
+          "psnr": 35.94364131702698,
+          "ssimulacra2": 66.15200261823291,
+          "delta_e_mean": 1.6514605624314846,
+          "delta_e_p99": 4.049999713897705,
+          "delta_e_max": 11.057866096496582,
+          "black_blocks": 0.0
+        }
+      },
+      "new_black_blocks": null,
+      "crop": "img/gpu-jpeg75-ducks.jpg",
+      "thumbnail": null,
+      "heatmap_vs_cpu": null,
+      "heatmap_vs_baseline": null
+    },
+    {
+      "provider": "gpu",
+      "case": "jpeg75",
+      "image": "town",
+      "status": "ok",
+      "error": null,
+      "seconds": 2.7,
+      "load_before": 5.44,
+      "load_after": 5.25,
+      "output": "town.jpg",
+      "bytes": 1872949,
+      "width": 4992,
+      "height": 3328,
+      "adapter": "AMD Radeon 890M Graphics (RADV GFX1150) (Vulkan, IntegratedGpu, driver: radv Mesa 25.2.8-0ubuntu0.24.04.5)",
+      "raw_decoding": "gpu",
+      "ai": null,
+      "models": [],
+      "note": null,
+      "vs_cpu": null,
+      "vs_baseline": {
+        "Ok": {
+          "identical": false,
+          "psnr": 49.72268719208665,
+          "ssimulacra2": 85.20951172045356,
+          "delta_e_mean": 0.2131960881078466,
+          "delta_e_p99": 2.6399998664855957,
+          "delta_e_max": 15.669440269470215,
+          "black_blocks": 0.0
+        }
+      },
+      "vs_develop": {
+        "Ok": {
+          "identical": false,
+          "psnr": 39.42039745241557,
+          "ssimulacra2": 75.42180677213565,
+          "delta_e_mean": 1.2367853997863876,
+          "delta_e_p99": 3.2300000190734863,
+          "delta_e_max": 12.131046295166016,
+          "black_blocks": 0.0
+        }
+      },
+      "new_black_blocks": null,
+      "crop": "img/gpu-jpeg75-town.jpg",
+      "thumbnail": null,
+      "heatmap_vs_cpu": null,
+      "heatmap_vs_baseline": null
+    },
+    {
+      "provider": "gpu",
+      "case": "jpeg75",
+      "image": "plants",
+      "status": "ok",
+      "error": null,
+      "seconds": 2.5,
+      "load_before": 5.25,
+      "load_after": 5.25,
+      "output": "plants.jpg",
+      "bytes": 711138,
+      "width": 3866,
+      "height": 2908,
+      "adapter": "AMD Radeon 890M Graphics (RADV GFX1150) (Vulkan, IntegratedGpu, driver: radv Mesa 25.2.8-0ubuntu0.24.04.5)",
+      "raw_decoding": "gpu",
+      "ai": null,
+      "models": [],
+      "note": null,
+      "vs_cpu": null,
+      "vs_baseline": {
+        "Ok": {
+          "identical": false,
+          "psnr": 53.22076801864984,
+          "ssimulacra2": 87.1004789144946,
+          "delta_e_mean": 0.1528646206040752,
+          "delta_e_p99": 1.8199999332427979,
+          "delta_e_max": 6.853076457977295,
+          "black_blocks": 0.0
+        }
+      },
+      "vs_develop": {
+        "Ok": {
+          "identical": false,
+          "psnr": 44.30706327668051,
+          "ssimulacra2": 79.50240599765198,
+          "delta_e_mean": 0.8437565553773275,
+          "delta_e_p99": 2.1499998569488525,
+          "delta_e_max": 8.014424324035645,
+          "black_blocks": 0.0
+        }
+      },
+      "new_black_blocks": null,
+      "crop": "img/gpu-jpeg75-plants.jpg",
+      "thumbnail": null,
+      "heatmap_vs_cpu": null,
+      "heatmap_vs_baseline": null
+    },
+    {
+      "provider": "gpu",
+      "case": "jpeg90",
+      "image": "ducks",
+      "status": "ok",
+      "error": null,
+      "seconds": 2.6,
+      "load_before": 5.25,
+      "load_after": 5.06,
+      "output": "ducks.jpg",
+      "bytes": 5720097,
+      "width": 5472,
+      "height": 3648,
+      "adapter": "AMD Radeon 890M Graphics (RADV GFX1150) (Vulkan, IntegratedGpu, driver: radv Mesa 25.2.8-0ubuntu0.24.04.5)",
+      "raw_decoding": "gpu",
+      "ai": null,
+      "models": [],
+      "note": null,
+      "vs_cpu": null,
+      "vs_baseline": {
+        "Ok": {
+          "identical": false,
+          "psnr": 45.005526432903565,
+          "ssimulacra2": 85.25467635907532,
+          "delta_e_mean": 0.6817587009457916,
+          "delta_e_p99": 2.7100000381469727,
+          "delta_e_max": 8.153498649597168,
+          "black_blocks": 0.0
+        }
+      },
+      "vs_develop": {
+        "Ok": {
+          "identical": false,
+          "psnr": 39.475830244384305,
+          "ssimulacra2": 80.75130593807047,
+          "delta_e_mean": 1.1688080736571265,
+          "delta_e_p99": 2.740000009536743,
+          "delta_e_max": 8.220853805541992,
+          "black_blocks": 0.0
+        }
+      },
+      "new_black_blocks": null,
+      "crop": null,
+      "thumbnail": null,
+      "heatmap_vs_cpu": null,
+      "heatmap_vs_baseline": null
+    },
+    {
+      "provider": "gpu",
+      "case": "jpeg90",
+      "image": "town",
+      "status": "ok",
+      "error": null,
+      "seconds": 3.2,
+      "load_before": 5.06,
+      "load_after": 4.98,
+      "output": "town.jpg",
+      "bytes": 3436130,
+      "width": 4992,
+      "height": 3328,
+      "adapter": "AMD Radeon 890M Graphics (RADV GFX1150) (Vulkan, IntegratedGpu, driver: radv Mesa 25.2.8-0ubuntu0.24.04.5)",
+      "raw_decoding": "gpu",
+      "ai": null,
+      "models": [],
+      "note": null,
+      "vs_cpu": null,
+      "vs_baseline": {
+        "Ok": {
+          "identical": false,
+          "psnr": 49.51635520642239,
+          "ssimulacra2": 87.57219257399598,
+          "delta_e_mean": 0.2700111098781228,
+          "delta_e_p99": 2.109999895095825,
+          "delta_e_max": 10.400364875793457,
+          "black_blocks": 0.0
+        }
+      },
+      "vs_develop": {
+        "Ok": {
+          "identical": false,
+          "psnr": 41.98536775354137,
+          "ssimulacra2": 83.15394202121641,
+          "delta_e_mean": 0.8989194315024996,
+          "delta_e_p99": 2.2799999713897705,
+          "delta_e_max": 6.599125385284424,
+          "black_blocks": 0.0
+        }
+      },
+      "new_black_blocks": null,
+      "crop": null,
+      "thumbnail": null,
+      "heatmap_vs_cpu": null,
+      "heatmap_vs_baseline": null
+    },
+    {
+      "provider": "gpu",
+      "case": "jpeg90",
+      "image": "plants",
+      "status": "ok",
+      "error": null,
+      "seconds": 2.2,
+      "load_before": 4.98,
+      "load_after": 4.98,
+      "output": "plants.jpg",
+      "bytes": 1373767,
+      "width": 3866,
+      "height": 2908,
+      "adapter": "AMD Radeon 890M Graphics (RADV GFX1150) (Vulkan, IntegratedGpu, driver: radv Mesa 25.2.8-0ubuntu0.24.04.5)",
+      "raw_decoding": "gpu",
+      "ai": null,
+      "models": [],
+      "note": null,
+      "vs_cpu": null,
+      "vs_baseline": {
+        "Ok": {
+          "identical": false,
+          "psnr": 52.58990580099972,
+          "ssimulacra2": 89.69449104637248,
+          "delta_e_mean": 0.183552691477851,
+          "delta_e_p99": 1.8299999237060547,
+          "delta_e_max": 4.5752177238464355,
+          "black_blocks": 0.0
+        }
+      },
+      "vs_develop": {
+        "Ok": {
+          "identical": false,
+          "psnr": 46.364513823405595,
+          "ssimulacra2": 86.19317783253538,
+          "delta_e_mean": 0.7100154229190788,
+          "delta_e_p99": 1.6799999475479126,
+          "delta_e_max": 5.208151817321777,
+          "black_blocks": 0.0
+        }
+      },
+      "new_black_blocks": null,
+      "crop": null,
+      "thumbnail": null,
+      "heatmap_vs_cpu": null,
+      "heatmap_vs_baseline": null
+    },
+    {
+      "provider": "gpu",
+      "case": "jpeg100",
+      "image": "ducks",
+      "status": "ok",
+      "error": null,
+      "seconds": 3.0,
+      "load_before": 1.83,
+      "load_after": 1.76,
+      "output": "ducks.jpg",
+      "bytes": 14521353,
+      "width": 5472,
+      "height": 3648,
+      "adapter": "AMD Radeon 890M Graphics (RADV GFX1150) (Vulkan, IntegratedGpu, driver: radv Mesa 25.2.8-0ubuntu0.24.04.5)",
+      "raw_decoding": "gpu",
+      "ai": null,
+      "models": [],
+      "note": null,
+      "vs_cpu": null,
+      "vs_baseline": {
+        "Ok": {
+          "identical": false,
+          "psnr": 49.23773370912008,
+          "ssimulacra2": 90.99301539227093,
+          "delta_e_mean": 0.5304421172788304,
+          "delta_e_p99": 2.5399999618530273,
+          "delta_e_max": 5.652029991149902,
+          "black_blocks": 0.0
+        }
+      },
+      "vs_develop": {
+        "Ok": {
+          "identical": false,
+          "psnr": 49.03101455836178,
+          "ssimulacra2": 89.72293197448437,
+          "delta_e_mean": 0.7685412980903906,
+          "delta_e_p99": 2.0199999809265137,
+          "delta_e_max": 4.586646556854248,
+          "black_blocks": 0.0
+        }
+      },
+      "new_black_blocks": null,
+      "crop": null,
+      "thumbnail": null,
+      "heatmap_vs_cpu": null,
+      "heatmap_vs_baseline": null
+    },
+    {
+      "provider": "gpu",
+      "case": "jpeg100",
+      "image": "town",
+      "status": "ok",
+      "error": null,
+      "seconds": 2.8,
+      "load_before": 1.76,
+      "load_after": 1.76,
+      "output": "town.jpg",
+      "bytes": 9782990,
+      "width": 4992,
+      "height": 3328,
+      "adapter": "AMD Radeon 890M Graphics (RADV GFX1150) (Vulkan, IntegratedGpu, driver: radv Mesa 25.2.8-0ubuntu0.24.04.5)",
+      "raw_decoding": "gpu",
+      "ai": null,
+      "models": [],
+      "note": null,
+      "vs_cpu": null,
+      "vs_baseline": {
+        "Ok": {
+          "identical": false,
+          "psnr": 51.07767485740139,
+          "ssimulacra2": 89.2006856665523,
+          "delta_e_mean": 0.27651176101220487,
+          "delta_e_p99": 2.109999895095825,
+          "delta_e_max": 12.15249252319336,
+          "black_blocks": 0.0
+        }
+      },
+      "vs_develop": {
+        "Ok": {
+          "identical": false,
+          "psnr": 49.28852833172413,
+          "ssimulacra2": 88.1612389362942,
+          "delta_e_mean": 0.6546733174971703,
+          "delta_e_p99": 1.5899999141693115,
+          "delta_e_max": 3.5810084342956543,
+          "black_blocks": 0.0
+        }
+      },
+      "new_black_blocks": null,
+      "crop": null,
+      "thumbnail": null,
+      "heatmap_vs_cpu": null,
+      "heatmap_vs_baseline": null
+    },
+    {
+      "provider": "gpu",
+      "case": "jpeg100",
+      "image": "plants",
+      "status": "ok",
+      "error": null,
+      "seconds": 2.0,
+      "load_before": 1.76,
+      "load_after": 1.7,
+      "output": "plants.jpg",
+      "bytes": 4346903,
+      "width": 3866,
+      "height": 2908,
+      "adapter": "AMD Radeon 890M Graphics (RADV GFX1150) (Vulkan, IntegratedGpu, driver: radv Mesa 25.2.8-0ubuntu0.24.04.5)",
+      "raw_decoding": "gpu",
+      "ai": null,
+      "models": [],
+      "note": null,
+      "vs_cpu": null,
+      "vs_baseline": {
+        "Ok": {
+          "identical": false,
+          "psnr": 52.310607204760615,
+          "ssimulacra2": 92.38784760420073,
+          "delta_e_mean": 0.24212313129706886,
+          "delta_e_p99": 2.009999990463257,
+          "delta_e_max": 4.1927361488342285,
+          "black_blocks": 0.0
+        }
+      },
+      "vs_develop": {
+        "Ok": {
+          "identical": false,
+          "psnr": 49.76946425244985,
+          "ssimulacra2": 89.47202344940382,
+          "delta_e_mean": 0.6438690709780688,
+          "delta_e_p99": 1.5099999904632568,
+          "delta_e_max": 4.094148635864258,
+          "black_blocks": 0.0
+        }
+      },
+      "new_black_blocks": null,
+      "crop": null,
+      "thumbnail": null,
+      "heatmap_vs_cpu": null,
+      "heatmap_vs_baseline": null
+    },
+    {
+      "provider": "gpu",
+      "case": "webp90",
+      "image": "ducks",
+      "status": "ok",
+      "error": null,
+      "seconds": 4.2,
+      "load_before": 2.69,
+      "load_after": 2.69,
+      "output": "ducks.webp",
+      "bytes": 5079380,
+      "width": 5472,
+      "height": 3648,
+      "adapter": "AMD Radeon 890M Graphics (RADV GFX1150) (Vulkan, IntegratedGpu, driver: radv Mesa 25.2.8-0ubuntu0.24.04.5)",
+      "raw_decoding": "gpu",
+      "ai": null,
+      "models": [],
+      "note": null,
+      "vs_cpu": null,
+      "vs_baseline": {
+        "Ok": {
+          "identical": false,
+          "psnr": 41.639575944284616,
+          "ssimulacra2": 75.26985750913244,
+          "delta_e_mean": 1.154050044040126,
+          "delta_e_p99": 3.8399999141693115,
+          "delta_e_max": 11.600934028625488,
+          "black_blocks": 0.0
+        }
+      },
+      "vs_develop": {
+        "Ok": {
+          "identical": false,
+          "psnr": 41.51554754484056,
+          "ssimulacra2": 79.41832501855951,
+          "delta_e_mean": 1.3359821592410064,
+          "delta_e_p99": 3.429999828338623,
+          "delta_e_max": 10.28065299987793,
+          "black_blocks": 0.0
+        }
+      },
+      "new_black_blocks": null,
+      "crop": null,
+      "thumbnail": null,
+      "heatmap_vs_cpu": null,
+      "heatmap_vs_baseline": null
+    },
+    {
+      "provider": "gpu",
+      "case": "webp90",
+      "image": "town",
+      "status": "ok",
+      "error": null,
+      "seconds": 3.9,
+      "load_before": 2.69,
+      "load_after": 2.63,
+      "output": "town.webp",
+      "bytes": 2397736,
+      "width": 4992,
+      "height": 3328,
+      "adapter": "AMD Radeon 890M Graphics (RADV GFX1150) (Vulkan, IntegratedGpu, driver: radv Mesa 25.2.8-0ubuntu0.24.04.5)",
+      "raw_decoding": "gpu",
+      "ai": null,
+      "models": [],
+      "note": null,
+      "vs_cpu": null,
+      "vs_baseline": {
+        "Ok": {
+          "identical": false,
+          "psnr": 43.439290477650275,
+          "ssimulacra2": 79.41152955097988,
+          "delta_e_mean": 0.726196019161821,
+          "delta_e_p99": 2.9700000286102295,
+          "delta_e_max": 10.032166481018066,
+          "black_blocks": 0.0
+        }
+      },
+      "vs_develop": {
+        "Ok": {
+          "identical": false,
+          "psnr": 41.945678984615924,
+          "ssimulacra2": 80.00216456147086,
+          "delta_e_mean": 1.0427284628686353,
+          "delta_e_p99": 2.759999990463257,
+          "delta_e_max": 7.713960647583008,
+          "black_blocks": 0.0
+        }
+      },
+      "new_black_blocks": null,
+      "crop": null,
+      "thumbnail": null,
+      "heatmap_vs_cpu": null,
+      "heatmap_vs_baseline": null
+    },
+    {
+      "provider": "gpu",
+      "case": "webp90",
+      "image": "plants",
+      "status": "ok",
+      "error": null,
+      "seconds": 2.7,
+      "load_before": 2.63,
+      "load_after": 2.58,
+      "output": "plants.webp",
+      "bytes": 513076,
+      "width": 3866,
+      "height": 2908,
+      "adapter": "AMD Radeon 890M Graphics (RADV GFX1150) (Vulkan, IntegratedGpu, driver: radv Mesa 25.2.8-0ubuntu0.24.04.5)",
+      "raw_decoding": "gpu",
+      "ai": null,
+      "models": [],
+      "note": null,
+      "vs_cpu": null,
+      "vs_baseline": {
+        "Ok": {
+          "identical": false,
+          "psnr": 47.87307457812085,
+          "ssimulacra2": 83.29496212292439,
+          "delta_e_mean": 0.40913236076252935,
+          "delta_e_p99": 2.2899999618530273,
+          "delta_e_max": 6.4895782470703125,
+          "black_blocks": 0.0
+        }
+      },
+      "vs_develop": {
+        "Ok": {
+          "identical": false,
+          "psnr": 44.528438579220236,
+          "ssimulacra2": 79.7812803526073,
+          "delta_e_mean": 0.8504096195151809,
+          "delta_e_p99": 2.2699999809265137,
+          "delta_e_max": 7.22439432144165,
+          "black_blocks": 0.0
+        }
+      },
+      "new_black_blocks": null,
+      "crop": null,
+      "thumbnail": null,
+      "heatmap_vs_cpu": null,
+      "heatmap_vs_baseline": null
+    },
+    {
+      "provider": "gpu",
+      "case": "jxl90",
+      "image": "ducks",
+      "status": "ok",
+      "error": null,
+      "seconds": 9.2,
+      "load_before": 2.58,
+      "load_after": 2.56,
+      "output": "ducks.jxl",
+      "bytes": 3519051,
+      "width": 5472,
+      "height": 3648,
+      "adapter": "AMD Radeon 890M Graphics (RADV GFX1150) (Vulkan, IntegratedGpu, driver: radv Mesa 25.2.8-0ubuntu0.24.04.5)",
+      "raw_decoding": "gpu",
+      "ai": null,
+      "models": [],
+      "note": "jxl-oxide could not decode it (frame error: modular stream error: entropy decoder error: error from bitstream: I/O error: unexpected end of file), decoded with djxl",
+      "vs_cpu": null,
+      "vs_baseline": {
+        "Ok": {
+          "identical": false,
+          "psnr": 42.20214949422893,
+          "ssimulacra2": 77.04860438335436,
+          "delta_e_mean": 0.7840026427877371,
+          "delta_e_p99": 2.8299999237060547,
+          "delta_e_max": 8.601554870605469,
+          "black_blocks": 0.0
+        }
+      },
+      "vs_develop": {
+        "Ok": {
+          "identical": false,
+          "psnr": 39.31859923478514,
+          "ssimulacra2": 75.39320492164923,
+          "delta_e_mean": 1.225323001813884,
+          "delta_e_p99": 3.0999999046325684,
+          "delta_e_max": 9.706981658935547,
+          "black_blocks": 0.0
+        }
+      },
+      "new_black_blocks": null,
+      "crop": null,
+      "thumbnail": null,
+      "heatmap_vs_cpu": null,
+      "heatmap_vs_baseline": null
+    },
+    {
+      "provider": "gpu",
+      "case": "jxl90",
+      "image": "town",
+      "status": "ok",
+      "error": null,
+      "seconds": 8.0,
+      "load_before": 2.56,
+      "load_after": 2.52,
+      "output": "town.jxl",
+      "bytes": 2116240,
+      "width": 4992,
+      "height": 3328,
+      "adapter": "AMD Radeon 890M Graphics (RADV GFX1150) (Vulkan, IntegratedGpu, driver: radv Mesa 25.2.8-0ubuntu0.24.04.5)",
+      "raw_decoding": "gpu",
+      "ai": null,
+      "models": [],
+      "note": "jxl-oxide could not decode it (frame error: modular stream error: entropy decoder error: error from bitstream: I/O error: unexpected end of file), decoded with djxl",
+      "vs_cpu": null,
+      "vs_baseline": {
+        "Ok": {
+          "identical": false,
+          "psnr": 48.14395813244196,
+          "ssimulacra2": 85.44894839469708,
+          "delta_e_mean": 0.3327352042186403,
+          "delta_e_p99": 1.9399999380111694,
+          "delta_e_max": 10.560220718383789,
+          "black_blocks": 0.0
+        }
+      },
+      "vs_develop": {
+        "Ok": {
+          "identical": false,
+          "psnr": 41.69072263882451,
+          "ssimulacra2": 81.90317854623508,
+          "delta_e_mean": 0.8674962585779225,
+          "delta_e_p99": 2.369999885559082,
+          "delta_e_max": 9.966817855834961,
+          "black_blocks": 0.0
+        }
+      },
+      "new_black_blocks": null,
+      "crop": null,
+      "thumbnail": null,
+      "heatmap_vs_cpu": null,
+      "heatmap_vs_baseline": null
+    },
+    {
+      "provider": "gpu",
+      "case": "jxl90",
+      "image": "plants",
+      "status": "ok",
+      "error": null,
+      "seconds": 5.5,
+      "load_before": 2.8,
+      "load_after": 2.89,
+      "output": "plants.jxl",
+      "bytes": 638251,
+      "width": 3866,
+      "height": 2908,
+      "adapter": "AMD Radeon 890M Graphics (RADV GFX1150) (Vulkan, IntegratedGpu, driver: radv Mesa 25.2.8-0ubuntu0.24.04.5)",
+      "raw_decoding": "gpu",
+      "ai": null,
+      "models": [],
+      "note": "jxl-oxide could not decode it (frame error: modular stream error: entropy decoder error: error from bitstream: I/O error: unexpected end of file), decoded with djxl",
+      "vs_cpu": null,
+      "vs_baseline": {
+        "Ok": {
+          "identical": false,
+          "psnr": 52.687227509588666,
+          "ssimulacra2": 88.78762619257009,
+          "delta_e_mean": 0.28464391884423,
+          "delta_e_p99": 1.6999999284744263,
+          "delta_e_max": 5.766867160797119,
+          "black_blocks": 0.0
+        }
+      },
+      "vs_develop": {
+        "Ok": {
+          "identical": false,
+          "psnr": 46.0566692611231,
+          "ssimulacra2": 85.4485215438722,
+          "delta_e_mean": 0.627894684222029,
+          "delta_e_p99": 1.649999976158142,
+          "delta_e_max": 6.250952243804932,
+          "black_blocks": 0.0
+        }
+      },
+      "new_black_blocks": null,
+      "crop": null,
+      "thumbnail": null,
+      "heatmap_vs_cpu": null,
+      "heatmap_vs_baseline": null
+    },
+    {
+      "provider": "cpu",
+      "case": "denoise",
+      "image": "dsc05163",
+      "status": "ok",
+      "error": null,
+      "seconds": 195.2,
+      "load_before": 2.89,
+      "load_after": 25.5,
+      "output": "DSC05163.tiff",
+      "bytes": 153365638,
+      "width": 6192,
+      "height": 4128,
+      "adapter": "AMD Radeon 890M Graphics (RADV GFX1150) (Vulkan, IntegratedGpu, driver: radv Mesa 25.2.8-0ubuntu0.24.04.5)",
+      "raw_decoding": "cpu",
+      "ai": "cpu",
+      "models": [
+        "nind_denoise_utnet_684.onnx"
+      ],
+      "note": null,
+      "vs_cpu": null,
+      "vs_baseline": {
+        "Ok": {
+          "identical": false,
+          "psnr": 38.11405738443548,
+          "ssimulacra2": 68.33286285964944,
+          "delta_e_mean": 1.3247128393564889,
+          "delta_e_p99": 4.0,
+          "delta_e_max": 15.312647819519043,
+          "black_blocks": 0.0
+        }
+      },
+      "vs_develop": null,
+      "new_black_blocks": 0.0,
+      "crop": "img/cpu-denoise-dsc05163.jpg",
+      "thumbnail": null,
+      "heatmap_vs_cpu": null,
+      "heatmap_vs_baseline": "img/cpu-denoise-dsc05163-vs-baseline.jpg"
+    },
+    {
+      "provider": "gpu",
+      "case": "denoise",
+      "image": "dsc05163",
+      "status": "ok",
+      "error": null,
+      "seconds": 247.5,
+      "load_before": 25.5,
+      "load_after": 38.05,
+      "output": "DSC05163.tiff",
+      "bytes": 153365638,
+      "width": 6192,
+      "height": 4128,
+      "adapter": "AMD Radeon 890M Graphics (RADV GFX1150) (Vulkan, IntegratedGpu, driver: radv Mesa 25.2.8-0ubuntu0.24.04.5)",
+      "raw_decoding": "gpu",
+      "ai": "cpu",
+      "models": [
+        "nind_denoise_utnet_684.onnx"
+      ],
+      "note": null,
+      "vs_cpu": {
+        "Ok": {
+          "identical": false,
+          "psnr": 98.69274758959627,
+          "ssimulacra2": null,
+          "delta_e_mean": 0.00002935951707881754,
+          "delta_e_p99": 0.009999999776482582,
+          "delta_e_max": 0.8280900120735168,
+          "black_blocks": 0.0
+        }
+      },
+      "vs_baseline": {
+        "Ok": {
+          "identical": false,
+          "psnr": 38.114057724086436,
+          "ssimulacra2": 68.32971320959021,
+          "delta_e_mean": 1.3247127104585652,
+          "delta_e_p99": 4.0,
+          "delta_e_max": 15.312647819519043,
+          "black_blocks": 0.0
+        }
+      },
+      "vs_develop": null,
+      "new_black_blocks": 0.0,
+      "crop": "img/gpu-denoise-dsc05163.jpg",
+      "thumbnail": null,
+      "heatmap_vs_cpu": null,
+      "heatmap_vs_baseline": "img/gpu-denoise-dsc05163-vs-baseline.jpg"
+    },
+    {
+      "provider": "cpu",
+      "case": "rapidres",
+      "image": "plants",
+      "status": "ok",
+      "error": null,
+      "seconds": 51.1,
+      "load_before": 38.05,
+      "load_after": 30.13,
+      "output": "plants.tiff",
+      "bytes": 269818950,
+      "width": 7732,
+      "height": 5816,
+      "adapter": "AMD Radeon 890M Graphics (RADV GFX1150) (Vulkan, IntegratedGpu, driver: radv Mesa 25.2.8-0ubuntu0.24.04.5)",
+      "raw_decoding": "cpu",
+      "ai": "cpu",
+      "models": [
+        "2xBHI_small_span_rapidraw.onnx"
+      ],
+      "note": null,
+      "vs_cpu": null,
+      "vs_baseline": {
+        "Ok": {
+          "identical": false,
+          "psnr": 60.498602812673035,
+          "ssimulacra2": 92.25957456469219,
+          "delta_e_mean": 0.18693334063049055,
+          "delta_e_p99": 0.6499999761581421,
+          "delta_e_max": 3.203584671020508,
+          "black_blocks": 0.0
+        }
+      },
+      "vs_develop": null,
+      "new_black_blocks": 0.0,
+      "crop": "img/cpu-rapidres-plants.jpg",
+      "thumbnail": null,
+      "heatmap_vs_cpu": null,
+      "heatmap_vs_baseline": "img/cpu-rapidres-plants-vs-baseline.jpg"
+    },
+    {
+      "provider": "gpu",
+      "case": "rapidres",
+      "image": "plants",
+      "status": "ok",
+      "error": null,
+      "seconds": 49.9,
+      "load_before": 30.13,
+      "load_after": 27.32,
+      "output": "plants.tiff",
+      "bytes": 269818950,
+      "width": 7732,
+      "height": 5816,
+      "adapter": "AMD Radeon 890M Graphics (RADV GFX1150) (Vulkan, IntegratedGpu, driver: radv Mesa 25.2.8-0ubuntu0.24.04.5)",
+      "raw_decoding": "gpu",
+      "ai": "cpu",
+      "models": [
+        "2xBHI_small_span_rapidraw.onnx"
+      ],
+      "note": null,
+      "vs_cpu": {
+        "Ok": {
+          "identical": false,
+          "psnr": 99.72137388901574,
+          "ssimulacra2": null,
+          "delta_e_mean": 0.00003383282964155738,
+          "delta_e_p99": 0.009999999776482582,
+          "delta_e_max": 0.7849085330963135,
+          "black_blocks": 0.0
+        }
+      },
+      "vs_baseline": {
+        "Ok": {
+          "identical": false,
+          "psnr": 60.498584947235976,
+          "ssimulacra2": 92.29640236429947,
+          "delta_e_mean": 0.18693355344695303,
+          "delta_e_p99": 0.6499999761581421,
+          "delta_e_max": 3.203584671020508,
+          "black_blocks": 0.0
+        }
+      },
+      "vs_develop": null,
+      "new_black_blocks": 0.0,
+      "crop": "img/gpu-rapidres-plants.jpg",
+      "thumbnail": null,
+      "heatmap_vs_cpu": null,
+      "heatmap_vs_baseline": "img/gpu-rapidres-plants-vs-baseline.jpg"
+    }
+  ]
+}

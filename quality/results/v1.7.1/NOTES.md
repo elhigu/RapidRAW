@@ -1,0 +1,2 @@
+- The develop look changes against 1.7.0 on every image. This is the new Rec. 2020 pipeline with gamut mapping and the rewritten AgX: the largest differences are on the saturated blue lights of dsc05140 (ΔE up to 99 at the light edges, SSIMULACRA2 56), and the dark high ISO images change more than the daylight ones.
+- First release with the `rawDecoding` setting. CPU and GPU raw decoding match closely on Bayer files (PSNR 99 dB or more) but differ on X-Trans (town: max ΔE 11, though 99 % of the pixels differ by less than ΔE 0.1).

@@ -1,0 +1,2 @@
+- First release with WebGPU AI on Linux. GPU and CPU AI outputs match (max ΔE 2.1 for denoise, 0.8 for RapidRes). RapidRes is 2.4 times faster on the GPU (21 s against 51 s), but AI denoise of the 25 MP image is slower on this integrated GPU than on the CPU (421 s against 254 s, under load).
+- The Pixel 7 Pro DNG (plants) changes more than the other images (mean ΔE 2.2): DNG files now get the corrections stored in them, such as lens shading.

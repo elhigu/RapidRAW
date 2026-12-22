@@ -1,0 +1,4 @@
+- **Shake reduction returns a black image**: 56 % of the blocks of dsc05140 are pure black with both `cpu` and `gpu` settings. Fixed in 1.7.4 (upstream commit ad1d9c3e).
+- **GPU AI denoise failed**: after 2.5 minutes the GPU job hit the kernel timeout (`amdgpu: ring gfx_0.0.0 timeout`, then a ring reset), WebGPU reported `VK_ERROR_DEVICE_LOST` and the export failed with "Failed to generate AI results for export". The app switches to the CPU for later AI runs, but does not retry the export that failed.
+- The develop output of the two high ISO Sony files changes against 1.7.2 (dsc05163: mean ΔE 3.9, SSIMULACRA2 39). The crops show the same tones with a different noise grain, which matches the faster demosaicing and the hot pixel removal that moved to the GPU.
+- Shake reduction takes 794 s on the CPU and 249 s on the GPU for the 25 MP image.

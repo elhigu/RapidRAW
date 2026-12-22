@@ -1,0 +1,2 @@
+- This release has no `rawDecoding` setting and no WebGPU AI on Linux, so the `cpu` and `gpu` exports are identical: both decode the raw on the GPU and run the AI models on the CPU.
+- The JPEG XL exports of every tested release can not be decoded by jxl-oxide 0.12.6 ("unexpected end of file" in the modular stream); libjxl's `djxl` 0.12 decodes them, and the numbers come from that.

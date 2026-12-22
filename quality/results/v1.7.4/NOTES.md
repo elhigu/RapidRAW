@@ -1,0 +1,3 @@
+- Shake reduction works again: no black blocks with either setting (in 1.7.3, 56 % of the blocks were black).
+- Every other output is byte-identical to 1.7.3, with both `cpu` and `gpu` settings.
+- GPU AI denoise finished in this run (425 s against 212 s on the CPU) and matches the CPU output (max ΔE 0.6). In a trial run outside the suite, GPU AI denoise of another image (plants) still hit the same GPU timeout and `VK_ERROR_DEVICE_LOST` as in 1.7.3.
