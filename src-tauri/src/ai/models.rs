@@ -655,6 +655,30 @@ fn gpu_failed(model_path: &Path) -> bool {
 }
 
 impl ModelSession {
+    pub fn session(&self) -> &Session {
+        &self.session
+    }
+
+    pub fn on_cpu(&self) -> Result<Option<Self>> {
+        self.cpu_fallback
+            .as_ref()
+            .map(|fallback| {
+                Ok(Self {
+                    session: create_session(
+                        &fallback.model_path,
+                        fallback.kind,
+                        false,
+                        fallback.patch,
+                        &fallback.fixed_dims,
+                        None,
+                    )?,
+                    cpu_fallback: None,
+                    generation: self.generation,
+                })
+            })
+            .transpose()
+    }
+
     pub fn run<T>(&mut self, infer: impl Fn(&mut Session) -> Result<T>) -> Result<T> {
         if let Some(fallback) = &self.cpu_fallback {
             if !gpu_failed(&fallback.model_path) {
@@ -1811,7 +1835,12 @@ async fn lama_session(
         return Ok(session);
     }
     let models_dir = get_models_dir(app_handle)?;
-    let gpu = gpu_acceleration_enabled(app_handle) && half_precision_gpu();
+    let gpu_enabled = gpu_acceleration_enabled(app_handle);
+    let webgpu = cfg!(target_os = "linux")
+        && gpu_enabled
+        && gpu_provider_available()
+        && !gpu_failed(&models_dir.join(LAMA_FP32_FILENAME));
+    let gpu = gpu_enabled && half_precision_gpu() || webgpu;
     let (asset, kind) = if gpu {
         (&LAMA_FP32_ASSET, SessionKind::Persistent)
     } else {
@@ -1821,7 +1850,31 @@ async fn lama_session(
         let _guard = ai_init_lock.lock().await;
         download_and_verify_model(app_handle, &models_dir, asset).await?;
     }
-    build_session(&models_dir.join(asset.filename), kind, gpu, None)
+    let model_path = models_dir.join(asset.filename);
+    if webgpu {
+        let size = crate::ai::lama::LAMA_GPU_SIZE as i64;
+        let fixed_dims = [("batch", 1), ("height", size), ("width", size)];
+        match create_session(&model_path, kind, true, None, &fixed_dims, None) {
+            Ok(session) => {
+                return Ok(ModelSession {
+                    session,
+                    cpu_fallback: Some(CpuFallback {
+                        model_path,
+                        kind: SessionKind::OneShot,
+                        patch: None,
+                        fixed_dims: Vec::new(),
+                    }),
+                    generation: SESSION_GENERATION.load(Ordering::Relaxed),
+                });
+            }
+            Err(e) => log::warn!(
+                "GPU acceleration unavailable for {}, falling back to CPU: {}",
+                model_path.display(),
+                e
+            ),
+        }
+    }
+    build_session(&model_path, kind, gpu && !webgpu, None)
 }
 
 async fn normal_model_stream(
