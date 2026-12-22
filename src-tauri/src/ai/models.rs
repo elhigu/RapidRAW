@@ -130,14 +130,14 @@ pub(super) const UPSCALE_DIMS: &[(&str, i64)] = &[("h", UPSCALE_TILE), ("w", UPS
 
 const SHAKE_REDUCTION_FP16_URL: &str = "https://huggingface.co/CyberTimon/RapidRAW-Models/resolve/main/fftformer_realblur_j_rapidraw_fp16.onnx?download=true";
 
-const SHAKE_REDUCTION_FP16_FILENAME: &str = "fftformer_realblur_j_rapidraw_fp16.onnx";
+pub(super) const SHAKE_REDUCTION_FP16_FILENAME: &str = "fftformer_realblur_j_rapidraw_fp16.onnx";
 
 const SHAKE_REDUCTION_FP16_SHA256: &str =
     "0455d6baeb838c57f11d69941bafb5cfe1279f9effa4187a744dbf0e71d19d15";
 
 const SHAKE_REDUCTION_FP32_URL: &str = "https://huggingface.co/CyberTimon/RapidRAW-Models/resolve/main/fftformer_realblur_j_rapidraw.onnx?download=true";
 
-const SHAKE_REDUCTION_FP32_FILENAME: &str = "fftformer_realblur_j_rapidraw.onnx";
+pub(super) const SHAKE_REDUCTION_FP32_FILENAME: &str = "fftformer_realblur_j_rapidraw.onnx";
 
 const SHAKE_REDUCTION_FP32_SHA256: &str =
     "b005c2e595ffa4f59f4c99a2570a6d30dff5d236d57ab9a54022717d6196d5c6";
@@ -933,7 +933,7 @@ fn i64_initializer(values: &[i64]) -> ort::Result<Tensor<i64>> {
     Ok(tensor)
 }
 
-pub(super) type AddProvider = fn(SessionBuilder, &Path) -> ort::Result<SessionBuilder>;
+pub(super) type AddProvider<'a> = &'a dyn Fn(SessionBuilder, &Path) -> ort::Result<SessionBuilder>;
 
 fn create_session(
     model_path: &Path,
@@ -943,7 +943,7 @@ fn create_session(
     fixed_dims: &[(&str, i64)],
     half_precision_except: Option<&[&str]>,
 ) -> ort::Result<Session> {
-    let gpu = use_gpu.then_some(add_gpu_provider as AddProvider);
+    let gpu = use_gpu.then_some(&add_gpu_provider as AddProvider);
     create_session_with(
         model_path,
         kind,
@@ -1661,7 +1661,7 @@ pub async fn load_shake_reduction_model(
     let gpu = gpu_acceleration_enabled(app_handle)
         && gpu_provider_available()
         && !gpu_failed(&models_dir.join(SHAKE_REDUCTION_FP16_FILENAME));
-    let asset = if gpu && half_precision_gpu() {
+    let asset = if gpu && (half_precision_gpu() || gpu_half_precision_enabled(app_handle)) {
         &SHAKE_REDUCTION_FP16_ASSET
     } else {
         &SHAKE_REDUCTION_FP32_ASSET
@@ -1670,12 +1670,26 @@ pub async fn load_shake_reduction_model(
         let _guard = ai_init_lock.lock().await;
         download_and_verify_model(app_handle, &models_dir, asset).await?;
     }
-    build_session(
-        &models_dir.join(asset.filename),
-        SessionKind::OneShot,
-        gpu,
-        None,
-    )
+    let model_path = models_dir.join(asset.filename);
+    #[cfg(target_os = "linux")]
+    if gpu
+        && !gpu_failed(&model_path)
+        && crate::ai::migraphx::enabled(app_handle)
+        && let Some(session) =
+            crate::ai::migraphx::load_session(app_handle, &model_path, false).await
+    {
+        return Ok(ModelSession {
+            session,
+            cpu_fallback: Some(CpuFallback {
+                model_path,
+                kind: SessionKind::OneShot,
+                patch: None,
+                fixed_dims: Vec::new(),
+            }),
+            generation: SESSION_GENERATION.load(Ordering::Relaxed),
+        });
+    }
+    build_session(&model_path, SessionKind::OneShot, gpu, None)
 }
 
 /// Loads a model on MIGraphX when it is turned on, otherwise with the default providers.
@@ -1698,9 +1712,7 @@ async fn load_model_session<'a>(
             let session = crate::ai::migraphx::load_session(
                 app_handle,
                 model_path,
-                patch,
-                fixed_dims,
-                half_precision_except,
+                half_precision_except.is_some(),
             )
             .await;
             (session, ai_init_lock.lock().await)
