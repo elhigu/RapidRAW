@@ -1,0 +1,4 @@
+- First build of the [elhigu/RapidRAW](https://github.com/elhigu/RapidRAW) fork in the suite, tested from its released Ubuntu 24.04 package with default settings (no Half Precision or AMD MIGraphX). The fork is based on 1.7.4 plus upstream changes up to 22 December 2026.
+- 34 of the 35 outputs are identical to 1.7.4. The exception is AI denoise on the CPU, which differs only by rounding (max ΔE 0.4, PSNR 105 dB).
+- AI denoise of the 25 MP image takes 81 s on the GPU instead of 425 s, with identical output, and 173 s instead of 212 s on the CPU. It finished without a GPU timeout.
+- RapidRes and shake reduction times are about the same as in 1.7.4: with default settings the fork changes nothing in them.
