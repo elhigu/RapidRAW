@@ -1,0 +1,6 @@
+- Second release of the [elhigu/RapidRAW](https://github.com/elhigu/RapidRAW) fork, tested from its released Ubuntu 24.04 package. It includes upstream changes up to 24 December 2026. This is the first run with masks, relighting, Half Precision and AMD MIGraphX.
+- Developing raws, all encodings, RapidRes and GPU denoise give exactly the same output as 1.7.4. AI denoise on the CPU and masks differ only by rounding (max ΔE 0.4).
+- Shake reduction on the GPU now uses upstream's new half precision model (`fp16_v2`). Its output is very close to the CPU's (max ΔE 1.8) and has no black blocks.
+- Relighting looks different from 1.7.4 (max ΔE 33). This is expected: upstream replaced the MoGe model with Depth Anything 3 after 1.7.4, and the fork runs it at 518 px instead of 756 px. This comparison can't tell the two changes apart.
+- With AMD MIGraphX, AI denoise takes 22 s instead of 77 s on WebGPU, RapidRes 14 s instead of 24 s and shake reduction 68 s instead of 148 s. The one-time model compilation isn't included. Half Precision denoise takes 56 s. The largest difference from the CPU output is ΔE 0.9 for denoise, 0.8 for RapidRes and 1.8 for shake reduction.
+- The times were measured on a shared machine, and some runs started while the load was still high from the previous one. Treat small differences as noise.
