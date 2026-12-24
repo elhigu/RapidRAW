@@ -1514,7 +1514,7 @@ impl RemovalModels {
             None => build_session(
                 &dir.join(filename),
                 SessionKind::OneShot,
-                half_precision_gpu(),
+                gpu_allowed_on_platform(),
                 None,
             ),
         };
