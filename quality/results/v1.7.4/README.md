@@ -10,7 +10,7 @@
 | Container | ubuntu:24.04 `sha256:1e0a86e57d247923571b75e0aaf48a1449cf8c543d51fb3e07a4a7d7bfa79316`, mesa-vulkan-drivers 25.2.8-0ubuntu0.24.04.5 |
 | Host | AMD Ryzen AI 9 HX 375 w/ Radeon 890M, Linux 7.3.0, power profile power-saver |
 | Run | 2026-12-22T15:28:12Z (suite 256ac1fc) |
-| Features found | aiDenoiseEnabled, aiUpscaleEnabled, shakeReductionEnabled, libonnxruntime_providers_webgpu.so |
+| Features found | aiDenoiseEnabled, aiUpscaleEnabled, birefnet_general_lite.onnx, relightNormalMap, shakeReductionEnabled, libonnxruntime_providers_webgpu.so |
 | Compared against | [v1.7.3](../v1.7.3/README.md) |
 
 `cpu` runs use the settings `aiGpuAcceleration: false` and `rawDecoding: cpu`; `gpu` runs use the defaults (GPU AI and automatic raw decoding). Times are wall-clock seconds of one headless export including app start, on a shared machine; the load average before and after is listed, so treat them as indicative.
@@ -60,23 +60,32 @@
 | rapidres | plants | gpu | ok | 32.9 | 16.7–10.9 | gpu | webgpu | 7732x5816, 269.8 MB |
 | shake | dsc05140 | cpu | ok | 652.4 | 10.9–28.1 | cpu | cpu | 6192x4128, 153.4 MB |
 | shake | dsc05140 | gpu | ok | 232.7 | 28.1–6.1 | gpu | webgpu | 6192x4128, 153.4 MB |
+| mask | ducks | cpu | ok | 43.1 | 2.3–3.4 | cpu | cpu | 5472x3648, 119.8 MB |
+| mask | toy | cpu | ok | 21.1 | 3.4–4.2 | cpu | cpu | 3712x5568, 124.0 MB |
+| mask | ducks | gpu | ok | 20.0 | 4.2–5.0 | gpu | cpu | 5472x3648, 119.8 MB |
+| mask | toy | gpu | ok | 21.0 | 5.0–5.7 | gpu | cpu | 3712x5568, 124.0 MB |
+| relight | toy | cpu | ok | 22.5 | 0.5–2.4 | cpu | cpu | 3712x5568, 124.0 MB |
+| relight | toy | gpu | ok | 8.7 | 2.4–2.6 | gpu | webgpu | 3712x5568, 124.0 MB |
 
 ## GPU against CPU
 
-The `gpu` output compared with the `cpu` output of the same build. PSNR and ΔE (CIEDE2000) are computed on the full image; black blocks is the share of 32 px blocks that are pure black in one output but not dark in the other. Heat maps show the largest ΔE per area (black 0, yellow 10 or more).
+The outputs on the graphics card compared with the `cpu` output of the same build. PSNR and ΔE (CIEDE2000) are computed on the full image; black blocks is the share of 32 px blocks that are pure black in one output but not dark in the other. Heat maps show the largest ΔE per area (black 0, yellow 10 or more).
 
-| Case | Image | PSNR (dB) | SSIMULACRA2 | ΔE mean | ΔE p99 | ΔE max | Black blocks | Heat map |
-|---|---|---:|---:|---:|---:|---:|---:|---|
-| develop | dsc05140 | 106.1 | – | 0.00 | 0.01 | 0.2 | 0 |  |
-| develop | dsc05163 | 99.4 | 94.5 | 0.00 | 0.01 | 3.5 | 0 | <a href="img/gpu-develop-dsc05163-vs-cpu.jpg"><img src="img/gpu-develop-dsc05163-vs-cpu.jpg" width="160"></a> |
-| develop | ducks | 107.7 | 96.7 | 0.00 | 0.01 | 1.1 | 0 | <a href="img/gpu-develop-ducks-vs-cpu.jpg"><img src="img/gpu-develop-ducks-vs-cpu.jpg" width="160"></a> |
-| develop | town | 70.0 | 91.9 | 0.00 | 0.07 | 10.1 | 0 | <a href="img/gpu-develop-town-vs-cpu.jpg"><img src="img/gpu-develop-town-vs-cpu.jpg" width="160"></a> |
-| develop | plants | 110.3 | – | 0.00 | 0.01 | 0.1 | 0 |  |
-| develop | sunset | 110.9 | – | 0.00 | 0.01 | 0.4 | 0 |  |
-| develop | toy | 113.8 | – | 0.00 | 0.01 | 0.1 | 0 |  |
-| denoise | dsc05163 | 96.4 | – | 0.00 | 0.01 | 0.6 | 0 |  |
-| rapidres | plants | 96.0 | – | 0.00 | 0.01 | 0.8 | 0 |  |
-| shake | dsc05140 | 94.6 | – | 0.00 | 0.01 | 0.5 | 0 |  |
+| Case | Image | Provider | PSNR (dB) | SSIMULACRA2 | ΔE mean | ΔE p99 | ΔE max | Black blocks | Heat map |
+|---|---|---|---:|---:|---:|---:|---:|---:|---|
+| develop | dsc05140 | gpu | 106.1 | – | 0.00 | 0.01 | 0.2 | 0 |  |
+| develop | dsc05163 | gpu | 99.4 | 94.5 | 0.00 | 0.01 | 3.5 | 0 | <a href="img/gpu-develop-dsc05163-vs-cpu.jpg"><img src="img/gpu-develop-dsc05163-vs-cpu.jpg" width="160"></a> |
+| develop | ducks | gpu | 107.7 | 96.7 | 0.00 | 0.01 | 1.1 | 0 | <a href="img/gpu-develop-ducks-vs-cpu.jpg"><img src="img/gpu-develop-ducks-vs-cpu.jpg" width="160"></a> |
+| develop | town | gpu | 70.0 | 91.9 | 0.00 | 0.07 | 10.1 | 0 | <a href="img/gpu-develop-town-vs-cpu.jpg"><img src="img/gpu-develop-town-vs-cpu.jpg" width="160"></a> |
+| develop | plants | gpu | 110.3 | – | 0.00 | 0.01 | 0.1 | 0 |  |
+| develop | sunset | gpu | 110.9 | – | 0.00 | 0.01 | 0.4 | 0 |  |
+| develop | toy | gpu | 113.8 | – | 0.00 | 0.01 | 0.1 | 0 |  |
+| denoise | dsc05163 | gpu | 96.4 | – | 0.00 | 0.01 | 0.6 | 0 |  |
+| rapidres | plants | gpu | 96.0 | – | 0.00 | 0.01 | 0.8 | 0 |  |
+| shake | dsc05140 | gpu | 94.6 | – | 0.00 | 0.01 | 0.5 | 0 |  |
+| mask | ducks | gpu | 95.5 | 95.1 | 0.00 | 0.01 | 1.1 | 0 | <a href="img/gpu-mask-ducks-vs-cpu.jpg"><img src="img/gpu-mask-ducks-vs-cpu.jpg" width="160"></a> |
+| mask | toy | gpu | 97.1 | – | 0.00 | 0.01 | 0.2 | 0 |  |
+| relight | toy | gpu | 101.6 | – | 0.00 | 0.01 | 0.1 | 0 |  |
 
 ## Changes against v1.7.3
 
@@ -129,12 +138,23 @@ New black blocks: share of 32 px blocks that are pure black in the AI output but
 | rapidres | plants | gpu | ok | 32.9 | webgpu | 2xBHI_small_span_rapidraw.onnx, 2xBHI_small_span_rapidraw_v4.onnx | 0 |
 | shake | dsc05140 | cpu | ok | 652.4 | cpu | fftformer_realblur_j_rapidraw.onnx | 0 |
 | shake | dsc05140 | gpu | ok | 232.7 | webgpu | fftformer_realblur_j_rapidraw.onnx | 0 |
+| mask | ducks | cpu | ok | 43.1 | cpu | birefnet_general_lite.onnx | 0 |
+| mask | toy | cpu | ok | 21.1 | cpu | birefnet_general_lite.onnx | 0 |
+| mask | ducks | gpu | ok | 20.0 | cpu | birefnet_general_lite.onnx | 0 |
+| mask | toy | gpu | ok | 21.0 | cpu | birefnet_general_lite.onnx | 0 |
+| relight | toy | cpu | ok | 22.5 | cpu | moge-2-vits-normal-onnx.onnx | 0 |
+| relight | toy | gpu | ok | 8.7 | webgpu | moge-2-vits-normal-onnx.onnx | 0 |
 
 | Case | Image | Develop (gpu) | gpu | cpu |
 |---|---|---|---|---|
 | denoise | dsc05163 | <a href="img/gpu-develop-dsc05163.jpg"><img src="img/gpu-develop-dsc05163.jpg" width="240"></a> | <a href="img/gpu-denoise-dsc05163.jpg"><img src="img/gpu-denoise-dsc05163.jpg" width="240"></a> | <a href="img/cpu-denoise-dsc05163.jpg"><img src="img/cpu-denoise-dsc05163.jpg" width="240"></a> |
 | rapidres | plants | <a href="img/gpu-develop-plants.jpg"><img src="img/gpu-develop-plants.jpg" width="240"></a> | <a href="img/gpu-rapidres-plants.jpg"><img src="img/gpu-rapidres-plants.jpg" width="240"></a> | <a href="img/cpu-rapidres-plants.jpg"><img src="img/cpu-rapidres-plants.jpg" width="240"></a> |
 | shake | dsc05140 | <a href="img/gpu-develop-dsc05140.jpg"><img src="img/gpu-develop-dsc05140.jpg" width="240"></a> | <a href="img/gpu-shake-dsc05140.jpg"><img src="img/gpu-shake-dsc05140.jpg" width="240"></a> | <a href="img/cpu-shake-dsc05140.jpg"><img src="img/cpu-shake-dsc05140.jpg" width="240"></a> |
+| mask | ducks | <a href="img/gpu-develop-ducks.jpg"><img src="img/gpu-develop-ducks.jpg" width="240"></a> | <a href="img/gpu-mask-ducks.jpg"><img src="img/gpu-mask-ducks.jpg" width="240"></a> | <a href="img/cpu-mask-ducks.jpg"><img src="img/cpu-mask-ducks.jpg" width="240"></a> |
+| mask | toy | <a href="img/gpu-develop-toy.jpg"><img src="img/gpu-develop-toy.jpg" width="240"></a> | <a href="img/gpu-mask-toy.jpg"><img src="img/gpu-mask-toy.jpg" width="240"></a> | <a href="img/cpu-mask-toy.jpg"><img src="img/cpu-mask-toy.jpg" width="240"></a> |
+| mask | ducks | <a href="img/gpu-develop-ducks.jpg"><img src="img/gpu-develop-ducks.jpg" width="240"></a> | <a href="img/gpu-mask-ducks.jpg"><img src="img/gpu-mask-ducks.jpg" width="240"></a> | <a href="img/cpu-mask-ducks.jpg"><img src="img/cpu-mask-ducks.jpg" width="240"></a> |
+| mask | toy | <a href="img/gpu-develop-toy.jpg"><img src="img/gpu-develop-toy.jpg" width="240"></a> | <a href="img/gpu-mask-toy.jpg"><img src="img/gpu-mask-toy.jpg" width="240"></a> | <a href="img/cpu-mask-toy.jpg"><img src="img/cpu-mask-toy.jpg" width="240"></a> |
+| relight | toy | <a href="img/gpu-develop-toy.jpg"><img src="img/gpu-develop-toy.jpg" width="240"></a> | <a href="img/gpu-relight-toy.jpg"><img src="img/gpu-relight-toy.jpg" width="240"></a> | <a href="img/cpu-relight-toy.jpg"><img src="img/cpu-relight-toy.jpg" width="240"></a> |
 
 ## Encodings
 

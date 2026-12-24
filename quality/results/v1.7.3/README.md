@@ -64,19 +64,19 @@
 
 ## GPU against CPU
 
-The `gpu` output compared with the `cpu` output of the same build. PSNR and ΔE (CIEDE2000) are computed on the full image; black blocks is the share of 32 px blocks that are pure black in one output but not dark in the other. Heat maps show the largest ΔE per area (black 0, yellow 10 or more).
+The outputs on the graphics card compared with the `cpu` output of the same build. PSNR and ΔE (CIEDE2000) are computed on the full image; black blocks is the share of 32 px blocks that are pure black in one output but not dark in the other. Heat maps show the largest ΔE per area (black 0, yellow 10 or more).
 
-| Case | Image | PSNR (dB) | SSIMULACRA2 | ΔE mean | ΔE p99 | ΔE max | Black blocks | Heat map |
-|---|---|---:|---:|---:|---:|---:|---:|---|
-| develop | dsc05140 | 106.1 | – | 0.00 | 0.01 | 0.2 | 0 |  |
-| develop | dsc05163 | 99.4 | 94.5 | 0.00 | 0.01 | 3.5 | 0 | <a href="img/gpu-develop-dsc05163-vs-cpu.jpg"><img src="img/gpu-develop-dsc05163-vs-cpu.jpg" width="160"></a> |
-| develop | ducks | 107.7 | 96.7 | 0.00 | 0.01 | 1.1 | 0 | <a href="img/gpu-develop-ducks-vs-cpu.jpg"><img src="img/gpu-develop-ducks-vs-cpu.jpg" width="160"></a> |
-| develop | town | 70.0 | 91.9 | 0.00 | 0.07 | 10.1 | 0 | <a href="img/gpu-develop-town-vs-cpu.jpg"><img src="img/gpu-develop-town-vs-cpu.jpg" width="160"></a> |
-| develop | plants | 110.3 | – | 0.00 | 0.01 | 0.1 | 0 |  |
-| develop | sunset | 110.9 | – | 0.00 | 0.01 | 0.4 | 0 |  |
-| develop | toy | 113.8 | – | 0.00 | 0.01 | 0.1 | 0 |  |
-| rapidres | plants | 96.0 | – | 0.00 | 0.01 | 0.8 | 0 |  |
-| shake | dsc05140 | 96.0 | – | 0.00 | 0.01 | 0.5 | 0 |  |
+| Case | Image | Provider | PSNR (dB) | SSIMULACRA2 | ΔE mean | ΔE p99 | ΔE max | Black blocks | Heat map |
+|---|---|---|---:|---:|---:|---:|---:|---:|---|
+| develop | dsc05140 | gpu | 106.1 | – | 0.00 | 0.01 | 0.2 | 0 |  |
+| develop | dsc05163 | gpu | 99.4 | 94.5 | 0.00 | 0.01 | 3.5 | 0 | <a href="img/gpu-develop-dsc05163-vs-cpu.jpg"><img src="img/gpu-develop-dsc05163-vs-cpu.jpg" width="160"></a> |
+| develop | ducks | gpu | 107.7 | 96.7 | 0.00 | 0.01 | 1.1 | 0 | <a href="img/gpu-develop-ducks-vs-cpu.jpg"><img src="img/gpu-develop-ducks-vs-cpu.jpg" width="160"></a> |
+| develop | town | gpu | 70.0 | 91.9 | 0.00 | 0.07 | 10.1 | 0 | <a href="img/gpu-develop-town-vs-cpu.jpg"><img src="img/gpu-develop-town-vs-cpu.jpg" width="160"></a> |
+| develop | plants | gpu | 110.3 | – | 0.00 | 0.01 | 0.1 | 0 |  |
+| develop | sunset | gpu | 110.9 | – | 0.00 | 0.01 | 0.4 | 0 |  |
+| develop | toy | gpu | 113.8 | – | 0.00 | 0.01 | 0.1 | 0 |  |
+| rapidres | plants | gpu | 96.0 | – | 0.00 | 0.01 | 0.8 | 0 |  |
+| shake | dsc05140 | gpu | 96.0 | – | 0.00 | 0.01 | 0.5 | 0 |  |
 
 ## Changes against v1.7.2
 

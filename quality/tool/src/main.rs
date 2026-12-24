@@ -69,6 +69,7 @@ pub struct Results {
 }
 
 pub const PROVIDERS: [&str; 2] = ["cpu", "gpu"];
+pub const OPTIONAL: [&str; 2] = ["half", "migraphx"];
 const CROP_SIZE: usize = 384;
 const THUMB_WIDTH: usize = 320;
 
@@ -170,6 +171,9 @@ fn parse_logs(run: &mut Run, dir: &Path) {
         if line.contains("AI models use WebGPU") {
             run.ai = Some("webgpu".into());
         }
+        if line.contains("MIGraphX") && line.contains("Loaded") {
+            run.ai = Some("migraphx".into());
+        }
         if line.contains("GPU inference failed") || line.contains("falling back to CPU") {
             run.ai = Some("webgpu failed, cpu".into());
         }
@@ -188,7 +192,7 @@ fn parse_logs(run: &mut Run, dir: &Path) {
 fn collect_runs(run_dir: &Path, cases: &[Case], images: &[TestImage]) -> Vec<Run> {
     let mut runs = Vec::new();
     for case in cases {
-        for provider in PROVIDERS {
+        for provider in PROVIDERS.into_iter().chain(OPTIONAL) {
             for image in images {
                 let dir = run_dir.join(provider).join(&case.id).join(&image.id);
                 if !dir.is_dir() {
@@ -252,6 +256,8 @@ fn model_used(case: &str, model: &str) -> bool {
         "denoise" => &["denoise"],
         "rapidres" => &["2xBHI", "span"],
         "shake" => &["fftformer"],
+        "mask" => &["birefnet"],
+        "relight" => &["depth_anything", "moge"],
         _ => &[],
     };
     needles.is_empty() || needles.iter().any(|needle| model.contains(needle))
@@ -330,7 +336,7 @@ fn analyze(suite: &Path, work: &Path, label: &str, baseline: Option<String>) -> 
     let mut loaded = Loaded { cache: Vec::new() };
     for image in &images {
         for case in &cases {
-            for provider in PROVIDERS {
+            for provider in PROVIDERS.into_iter().chain(OPTIONAL) {
                 let Some(index) = runs.iter().position(|r| {
                     r.case == case.id && r.image == image.id && r.provider == provider
                 }) else {
@@ -370,7 +376,7 @@ fn analyze(suite: &Path, work: &Path, label: &str, baseline: Option<String>) -> 
                         run.thumbnail = Some(file);
                     }
                 }
-                if provider == "gpu"
+                if provider != "cpu"
                     && let Some(cpu) = output_path(work, label, "cpu", &case.id, &image.id)
                 {
                     let compared = loaded
@@ -407,6 +413,7 @@ fn analyze(suite: &Path, work: &Path, label: &str, baseline: Option<String>) -> 
                 }
                 if case.kind != CaseKind::Develop
                     && let Some(develop) = output_path(work, label, provider, "develop", &image.id)
+                        .or_else(|| output_path(work, label, "gpu", "develop", &image.id))
                 {
                     let (img, reference) = loaded.pair(&output, &develop)?;
                     if case.kind == CaseKind::Encode {

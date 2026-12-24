@@ -1,5 +1,5 @@
 use crate::metrics::Comparison;
-use crate::{Case, CaseKind, PROVIDERS, Results, Run, TestImage};
+use crate::{Case, CaseKind, OPTIONAL, PROVIDERS, Results, Run, TestImage};
 use std::fmt::Write;
 
 type Cmp = Option<Result<Comparison, String>>;
@@ -250,21 +250,22 @@ pub fn run_page(
     let _ = writeln!(s, "\n## GPU against CPU\n");
     let _ = writeln!(
         s,
-        "The `gpu` output compared with the `cpu` output of the same build. PSNR and ΔE (CIEDE2000) are computed on the full image; \
+        "The outputs on the graphics card compared with the `cpu` output of the same build. PSNR and ΔE (CIEDE2000) are computed on the full image; \
          black blocks is the share of 32 px blocks that are pure black in one output but not dark in the other. \
          Heat maps show the largest ΔE per area (black 0, yellow 10 or more).\n"
     );
     let _ = writeln!(
         s,
-        "| Case | Image | PSNR (dB) | SSIMULACRA2 | ΔE mean | ΔE p99 | ΔE max | Black blocks | Heat map |"
+        "| Case | Image | Provider | PSNR (dB) | SSIMULACRA2 | ΔE mean | ΔE p99 | ΔE max | Black blocks | Heat map |"
     );
-    let _ = writeln!(s, "|---|---|---:|---:|---:|---:|---:|---:|---|");
+    let _ = writeln!(s, "|---|---|---|---:|---:|---:|---:|---:|---:|---|");
     for run in r.runs.iter().filter(|run| run.vs_cpu.is_some()) {
         let _ = writeln!(
             s,
-            "| {} | {} {} | {} |",
+            "| {} | {} | {} {} | {} |",
             run.case,
             image_label(images, &run.image),
+            run.provider,
             cmp_cells(&run.vs_cpu),
             run.heatmap_vs_cpu
                 .as_deref()
@@ -572,9 +573,12 @@ pub fn index_page(
         let cells: Vec<String> = case_ids
             .iter()
             .map(|case| {
-                worst(r.runs.iter().filter(|run| run.case == *case), |run| {
-                    &run.vs_cpu
-                })
+                worst(
+                    r.runs
+                        .iter()
+                        .filter(|run| run.case == *case && run.provider == "gpu"),
+                    |run| &run.vs_cpu,
+                )
             })
             .collect();
         let _ = writeln!(s, "| {} | {} |", r.label, cells.join(" | "));
@@ -583,6 +587,45 @@ pub fn index_page(
         s,
         "\nΔE is the mean CIEDE2000 difference with its 99th percentile and maximum, S2 is SSIMULACRA2 (100 = identical, 90 and above is visually lossless). The worst image is the one with the most black blocks, then the lowest SSIMULACRA2, then the highest mean ΔE. When no pixel differs by ΔE 1 or more only the maximum is shown."
     );
+
+    let optional: Vec<(&Results, &Run)> = all
+        .iter()
+        .flat_map(|r| r.runs.iter().map(move |run| (r, run)))
+        .filter(|(_, run)| OPTIONAL.contains(&run.provider.as_str()))
+        .collect();
+    if !optional.is_empty() {
+        let _ = writeln!(s, "\n## Optional GPU settings of the fork\n");
+        let _ = writeln!(
+            s,
+            "`half` turns on Half Precision, `migraphx` turns on Half Precision and AMD MIGraphX with the models already compiled.\n"
+        );
+        let _ = writeln!(
+            s,
+            "| Build | Case | Image | Settings | AI | Time (s) | gpu settings (s) | Against CPU | New black blocks |\n|---|---|---|---|---|---:|---:|---|---:|"
+        );
+        for (r, run) in optional {
+            let _ = writeln!(
+                s,
+                "| {} | {} | {} | {} | {} | {} | {} | {} | {} |",
+                r.label,
+                run.case,
+                run.image,
+                run.provider,
+                run.ai.as_deref().unwrap_or("–"),
+                if run.status == "ok" {
+                    num(run.seconds, 0)
+                } else {
+                    format!("**{}**", run.status)
+                },
+                num(
+                    run_of(r, "gpu", &run.case, &run.image).and_then(|gpu| gpu.seconds),
+                    0
+                ),
+                worst(std::iter::once(run), |run| &run.vs_cpu),
+                run.new_black_blocks.map_or("–".into(), pct)
+            );
+        }
+    }
 
     for provider in PROVIDERS.iter().rev() {
         headed(

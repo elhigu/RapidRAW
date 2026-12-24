@@ -60,19 +60,19 @@
 
 ## GPU against CPU
 
-The `gpu` output compared with the `cpu` output of the same build. PSNR and ΔE (CIEDE2000) are computed on the full image; black blocks is the share of 32 px blocks that are pure black in one output but not dark in the other. Heat maps show the largest ΔE per area (black 0, yellow 10 or more).
+The outputs on the graphics card compared with the `cpu` output of the same build. PSNR and ΔE (CIEDE2000) are computed on the full image; black blocks is the share of 32 px blocks that are pure black in one output but not dark in the other. Heat maps show the largest ΔE per area (black 0, yellow 10 or more).
 
-| Case | Image | PSNR (dB) | SSIMULACRA2 | ΔE mean | ΔE p99 | ΔE max | Black blocks | Heat map |
-|---|---|---:|---:|---:|---:|---:|---:|---|
-| develop | dsc05140 | identical | 100 | 0 | 0 | 0 | 0 |  |
-| develop | dsc05163 | identical | 100 | 0 | 0 | 0 | 0 |  |
-| develop | ducks | identical | 100 | 0 | 0 | 0 | 0 |  |
-| develop | town | identical | 100 | 0 | 0 | 0 | 0 |  |
-| develop | plants | identical | 100 | 0 | 0 | 0 | 0 |  |
-| develop | sunset | identical | 100 | 0 | 0 | 0 | 0 |  |
-| develop | toy | identical | 100 | 0 | 0 | 0 | 0 |  |
-| denoise | dsc05163 | identical | 100 | 0 | 0 | 0 | 0 |  |
-| rapidres | plants | identical | 100 | 0 | 0 | 0 | 0 |  |
+| Case | Image | Provider | PSNR (dB) | SSIMULACRA2 | ΔE mean | ΔE p99 | ΔE max | Black blocks | Heat map |
+|---|---|---|---:|---:|---:|---:|---:|---:|---|
+| develop | dsc05140 | gpu | identical | 100 | 0 | 0 | 0 | 0 |  |
+| develop | dsc05163 | gpu | identical | 100 | 0 | 0 | 0 | 0 |  |
+| develop | ducks | gpu | identical | 100 | 0 | 0 | 0 | 0 |  |
+| develop | town | gpu | identical | 100 | 0 | 0 | 0 | 0 |  |
+| develop | plants | gpu | identical | 100 | 0 | 0 | 0 | 0 |  |
+| develop | sunset | gpu | identical | 100 | 0 | 0 | 0 | 0 |  |
+| develop | toy | gpu | identical | 100 | 0 | 0 | 0 | 0 |  |
+| denoise | dsc05163 | gpu | identical | 100 | 0 | 0 | 0 | 0 |  |
+| rapidres | plants | gpu | identical | 100 | 0 | 0 | 0 | 0 |  |
 
 ## AI passes
 

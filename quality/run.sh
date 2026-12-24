@@ -11,7 +11,7 @@ Usage: quality/run.sh --release <tag> [options]
        quality/run.sh --binary <RapidRAW binary> --label <label> [options]
 
 Options:
-  --providers <list>   cpu,gpu (default both)
+  --providers <list>   cpu,gpu,half,migraphx (default all)
   --cases <list>       case ids from cases.tsv (default all)
   --images <list>      image ids from images.tsv (default all)
   --baseline <label>   label to compare against (default: previous release)
@@ -21,12 +21,14 @@ Environment:
   QUALITY_WORK          work directory for downloads and outputs (default quality/work)
   QUALITY_LOCAL_IMAGES  directory holding the images marked "local" in images.tsv
   QUALITY_LOCK          file to flock while a case runs, to share the GPU (optional)
+  QUALITY_MIGRAPHX      directory with AMD's onnxruntime-ep-migraphx plugin (pip install --target);
+                        without it the migraphx runs are skipped
   QUALITY_REPO          GitHub repository of the releases (default CyberTimon/RapidRAW)
 EOF
     exit 2
 }
 
-mode= tag= source= label= providers=cpu,gpu only_cases= only_images= baseline= analyze=1
+mode= tag= source= label= providers=cpu,gpu,half,migraphx only_cases= only_images= baseline= analyze=1
 while [ $# -gt 0 ]; do
     case $1 in
         --release) mode=release tag=$2; shift 2 ;;
@@ -130,13 +132,13 @@ case $mode in
         put mesa "$(podman run --rm "$container_image" dpkg-query -W -f '${Version}' mesa-vulkan-drivers)"
         features=$(podman run --rm "$container_image" bash -c \
             'for f in "$@"; do grep -q -a -F "$f" /usr/bin/RapidRAW && echo "$f"; done; true' _ \
-            $(awk -F'\t' '$1 !~ /^#/ && $4 != "-" { print $4 }' "$here/cases.tsv" | sort -u) libonnxruntime_providers_webgpu.so)
+            $(awk -F'\t' '$1 !~ /^#/ && $4 != "-" { print $4 }' "$here/cases.tsv" | sort -u) libonnxruntime_providers_webgpu.so aiHalfPrecision aiMigraphx)
         ;;
     binary)
         binary=$source
         put binary "$(basename "$binary")"
         put binary_sha256 "$(sha256sum "$binary" | cut -d' ' -f1)"
-        features=$(for f in $(awk -F'\t' '$1 !~ /^#/ && $4 != "-" { print $4 }' "$here/cases.tsv" | sort -u) libonnxruntime_providers_webgpu.so; do
+        features=$(for f in $(awk -F'\t' '$1 !~ /^#/ && $4 != "-" { print $4 }' "$here/cases.tsv" | sort -u) libonnxruntime_providers_webgpu.so aiHalfPrecision aiMigraphx; do
             grep -q -a -F "$f" "$binary" && echo "$f"; done || true)
         ;;
 esac
@@ -148,6 +150,16 @@ settings_for() {
     case $1 in
         cpu) echo '{"aiGpuAcceleration": false, "rawDecoding": "cpu"}' ;;
         gpu) echo '{"aiGpuAcceleration": true}' ;;
+        half) echo '{"aiGpuAcceleration": true, "aiHalfPrecision": true}' ;;
+        migraphx) echo '{"aiGpuAcceleration": true, "aiHalfPrecision": true, "aiMigraphx": true}' ;;
+    esac
+}
+
+supported() {
+    case $1 in
+        cpu | gpu) return 0 ;;
+        half) grep -q -x aiHalfPrecision <<< "$features" ;;
+        migraphx) grep -q -x aiMigraphx <<< "$features" && [ -n "${QUALITY_MIGRAPHX:-}" ] ;;
     esac
 }
 
@@ -167,12 +179,26 @@ run_case() {
     mkdir -p "$data/models" "$dir/out"
     find "$models" -maxdepth 1 -type f -exec ln {} "$data/models/" \;
     settings_for "$provider" > "$data/settings.json"
+    local mounts=()
+    if [ "$provider" = migraphx ]; then
+        local compiled=$work/migraphx-cache/$label
+        local cache=$dir/profile/cache/io.github.CyberTimon.RapidRAW
+        mkdir -p "$compiled" "$cache/migraphx" "$data/migraphx"
+        mounts=(--device /dev/kfd --group-add keep-groups
+            -v "$(realpath "$QUALITY_MIGRAPHX"):/case/profile/data/io.github.CyberTimon.RapidRAW/migraphx:ro"
+            -v "$compiled:/case/profile/cache/io.github.CyberTimon.RapidRAW/migraphx")
+        if [ -z "$container_image" ]; then
+            rmdir "$cache/migraphx" "$data/migraphx"
+            ln -s "$compiled" "$cache/migraphx"
+            ln -s "$(realpath "$QUALITY_MIGRAPHX")" "$data/migraphx"
+        fi
+    fi
     printf '%s\n' "$adjustments" > "$dir/adjustments.json"
     local out=${file%.*}.$ext
     echo "  $provider $case_id $image_id"
     if [ -n "$container_image" ]; then
         # shellcheck disable=SC2086
-        podman run --rm --device /dev/dri \
+        podman run --rm --device /dev/dri "${mounts[@]}" \
             -v "$work/images:/images:ro" -v "$dir:/case" -v "$here/exec-case.sh:/exec-case.sh:ro" \
             "$container_image" /exec-case.sh /case \
             /usr/bin/RapidRAW export "/images/$file" --output "/case/out/$out" $args --adjustments /case/adjustments.json \
@@ -211,10 +237,17 @@ while IFS=$'\t' read -r case_id images case_providers requires args adjustments;
     [ "$images" = '*' ] && images=$(all_images | paste -sd,)
     for provider in ${providers//,/ }; do
         listed "$case_providers" "$provider" || continue
+        supported "$provider" || continue
         pending "$provider" "$case_id" "$images" || continue
         if [ -n "${QUALITY_LOCK:-}" ]; then flock 9; fi
         for image_id in ${images//,/ }; do
             listed "$only_images" "$image_id" || continue
+            compiled=$work/migraphx-cache/$label/$case_id.done
+            if [ "$provider" = migraphx ] && [ ! -f "$compiled" ]; then
+                run_case "$provider" "$case_id" "$image_id" "$args" "$adjustments"
+                cp "$run_dir/$provider/$case_id/$image_id/timing" "$compiled"
+                rm -rf "${run_dir:?}/$provider/$case_id/$image_id"
+            fi
             run_case "$provider" "$case_id" "$image_id" "$args" "$adjustments"
         done
         if [ -n "${QUALITY_LOCK:-}" ]; then flock -u 9; fi

@@ -10,12 +10,15 @@ README), so it works with every release that has the CLI (1.7.0 and newer) and w
 
 ## What it measures
 
-For every build, each case is exported twice, with `cpu` and `gpu` settings:
+For every build, each case is exported with `cpu` and `gpu` settings, and some AI cases also with the
+optional GPU settings of the elhigu/RapidRAW fork, when the build has them:
 
 | Provider | settings.json | Meaning |
 |---|---|---|
 | `cpu` | `{"aiGpuAcceleration": false, "rawDecoding": "cpu"}` | AI models and raw decoding on the CPU |
 | `gpu` | `{"aiGpuAcceleration": true}` | defaults: WebGPU AI (if the build has it) and automatic raw decoding |
+| `half` | `gpu` plus `"aiHalfPrecision": true` | AI models in 16-bit floats |
+| `migraphx` | `half` plus `"aiMigraphx": true` | AI models through AMD ROCm MIGraphX (needs `QUALITY_MIGRAPHX` and `/dev/kfd`) |
 
 The render pipeline itself always runs on the GPU, as there is no CPU renderer.
 
@@ -26,6 +29,8 @@ The render pipeline itself always runs on the GPU, as there is no CPU renderer.
 | `denoise` | dsc05163 | AI denoise (NIND), amount 100, detail 15 |
 | `rapidres` | plants | RapidRes 2x upscale, detail 30 |
 | `shake` | dsc05140 | shake reduction (1.7.3 and newer) |
+| `mask` | ducks, toy | AI foreground mask, brightened by 2.5 EV |
+| `relight` | toy | relighting with one directional light, from the AI surface map |
 
 Cases a build does not support are recorded as n/a. The AI cases use one image each because the
 CPU runs are slow (about 1 to 15 minutes per image); add images in `cases.tsv` if you have the time.
@@ -88,7 +93,11 @@ Environment variables:
 | `QUALITY_WORK` | `quality/work` | downloads, packages, models and outputs (several GB per build) |
 | `QUALITY_LOCAL_IMAGES` | – | directory with the images marked `local` in `images.tsv` |
 | `QUALITY_LOCK` | – | file to `flock` while the exports of one case and provider run, to share the GPU with other jobs |
+| `QUALITY_MIGRAPHX` | – | directory with AMD's `onnxruntime-ep-migraphx` plugin; without it the `migraphx` runs are skipped |
 | `QUALITY_REPO` | `CyberTimon/RapidRAW` | repository to download releases from |
+
+MIGraphX compiles each model once per build, into `work/migraphx-cache/<label>/`. The runner exports
+each `migraphx` case once to compile it and then measures a second export.
 
 Every export gets a fresh profile (config, data and cache directories) with its own
 `settings.json`, so caches never leak between cases. AI models are downloaded by the app itself
@@ -120,6 +129,7 @@ then need another image in `cases.tsv`).
 
 ## Not included yet
 
+- Inpainting and AI object removal: a headless export only applies fills that were made in the app.
 - Learned metrics (LPIPS, DISTS) and no-reference scores: run [pyiqa](https://github.com/chaofengc/IQA-PyTorch)
   in a container over `work/runs/<label>/` and add its numbers to `results.json`.
 - Butteraugli (no pure-Rust implementation) and AVIF (needs a native decoder).

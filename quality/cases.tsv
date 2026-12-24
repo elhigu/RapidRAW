@@ -5,6 +5,8 @@ jpeg90	ducks,town,plants	gpu	-	--format jpeg --quality 90	{}
 jpeg100	ducks,town,plants	gpu	-	--format jpeg --quality 100	{}
 webp90	ducks,town,plants	gpu	-	--format webp --quality 90	{}
 jxl90	ducks,town,plants	gpu	-	--format jxl --quality 90	{}
-denoise	dsc05163	cpu,gpu	aiDenoiseEnabled	--format tiff --tiff-bit-depth 16	{"aiDenoiseEnabled": true, "aiDenoiseMethod": "nind", "aiDenoiseAmount": 100, "aiDenoiseDetail": 15}
-rapidres	plants	cpu,gpu	aiUpscaleEnabled	--format tiff --tiff-bit-depth 16	{"aiUpscaleEnabled": true, "aiUpscaleDetail": 30}
-shake	dsc05140	cpu,gpu	shakeReductionEnabled	--format tiff --tiff-bit-depth 16	{"shakeReductionEnabled": true}
+denoise	dsc05163	cpu,gpu,half,migraphx	aiDenoiseEnabled	--format tiff --tiff-bit-depth 16	{"aiDenoiseEnabled": true, "aiDenoiseMethod": "nind", "aiDenoiseAmount": 100, "aiDenoiseDetail": 15}
+rapidres	plants	cpu,gpu,migraphx	aiUpscaleEnabled	--format tiff --tiff-bit-depth 16	{"aiUpscaleEnabled": true, "aiUpscaleDetail": 30}
+shake	dsc05140	cpu,gpu,half,migraphx	shakeReductionEnabled	--format tiff --tiff-bit-depth 16	{"shakeReductionEnabled": true}
+mask	ducks,toy	cpu,gpu	birefnet_general_lite.onnx	--format tiff --tiff-bit-depth 16	{"masks": [{"id": "m1", "name": "Foreground", "visible": true, "invert": false, "opacity": 100, "adjustments": {"exposure": 2.5}, "subMasks": [{"id": "s1", "type": "ai-foreground", "visible": true, "invert": false, "opacity": 100, "mode": "additive", "parameters": {}}]}]}
+relight	toy	cpu,gpu	relightNormalMap	--format tiff --tiff-bit-depth 16	{"relightEnabled": true, "relightAmbient": -50, "relightNormalMap": null, "relightLights": [{"id": "l1", "type": "directional", "x": 0.3, "y": 0.3, "depth": 20, "intensity": 60, "radius": 40, "angle": 160, "elevation": 25, "cone": 40, "feather": 50, "temperature": 0, "tint": 0, "color": "#ffffff"}]}
